@@ -97,7 +97,10 @@ class _HomeScreenState extends State<HomeScreen> {
       _isSearching = true;
     });
 
+    // Optimize search - use async but don't wait unnecessarily
     context.read<ShortcutProvider>().searchShortcuts(trimmedQuery).then((_) {
+      if (!mounted) return;
+      
       final provider = context.read<ShortcutProvider>();
       setState(() {
         _isSearching = false;
@@ -111,18 +114,16 @@ class _HomeScreenState extends State<HomeScreen> {
           query: trimmedQuery,
           shortcuts: matchedShortcuts,
         ));
-
-        // Scroll to show the new messages
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_scrollController.hasClients) {
-            _scrollController.animateTo(
-              _scrollController.position.maxScrollExtent,
-              duration: AppTheme.normalDuration,
-              curve: AppTheme.entranceCurve,
-            );
-          }
-        });
       });
+
+      // Scroll to show the new messages immediately (faster)
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200), // Faster scroll
+          curve: Curves.easeOut,
+        );
+      }
     });
   }
 
@@ -252,14 +253,14 @@ class _HomeScreenState extends State<HomeScreen> {
           
           // User query message
           if (currentIndex == index) {
-            return _buildUserMessage(chatMessage.query, i * 100);
+            return _buildUserMessage(chatMessage.query, i * 20); // Reduced delay
           }
           currentIndex++;
           
           // Shortcut results or no results message
           if (chatMessage.shortcuts.isEmpty) {
             if (currentIndex == index) {
-              return _buildNoResultsMessage(i * 100 + 50);
+              return _buildNoResultsMessage(i * 20 + 10); // Reduced delay
             }
             currentIndex++;
           } else {
@@ -267,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
               if (currentIndex == index) {
                 return _buildChatBubble(
                   chatMessage.shortcuts[j],
-                  i * 100 + j + 1,
+                  i * 20 + j * 10, // Reduced delay
                 );
               }
               currentIndex++;
@@ -279,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_isSearching) {
           if (currentIndex == index) {
             // Show the query that's being searched
-            return _buildUserMessage(_currentSearchQuery, _chatMessages.length * 100);
+            return _buildUserMessage(_currentSearchQuery, _chatMessages.length * 20); // Reduced delay
           }
           currentIndex++;
           if (currentIndex == index) {
@@ -336,15 +337,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ).animate()
         .fadeIn(
-          duration: AppTheme.normalDuration,
+          duration: const Duration(milliseconds: 150), // Faster animation
           delay: Duration(milliseconds: delay),
         )
         .slideX(
           begin: -0.2,
           end: 0,
-          duration: AppTheme.normalDuration,
+          duration: const Duration(milliseconds: 150), // Faster animation
           delay: Duration(milliseconds: delay),
-          curve: AppTheme.entranceCurve,
+          curve: Curves.easeOut,
         );
   }
 
@@ -440,15 +441,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ).animate()
         .fadeIn(
-          duration: AppTheme.normalDuration,
+          duration: const Duration(milliseconds: 150), // Faster animation
           delay: Duration(milliseconds: delay),
         )
         .slideX(
           begin: 0.2,
           end: 0,
-          duration: AppTheme.normalDuration,
+          duration: const Duration(milliseconds: 150), // Faster animation
           delay: Duration(milliseconds: delay),
-          curve: AppTheme.entranceCurve,
+          curve: Curves.easeOut,
         );
   }
 
@@ -665,15 +666,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ).animate()
         .fadeIn(
-          duration: AppTheme.normalDuration,
-          delay: Duration(milliseconds: index * 50),
+          duration: const Duration(milliseconds: 150), // Faster animation
+          delay: Duration(milliseconds: index * 30), // Reduced delay between items
         )
         .slideX(
           begin: 0.2,
           end: 0,
-          duration: AppTheme.normalDuration,
-          delay: Duration(milliseconds: index * 50),
-          curve: AppTheme.entranceCurve,
+          duration: const Duration(milliseconds: 150), // Faster animation
+          delay: Duration(milliseconds: index * 30), // Reduced delay
+          curve: Curves.easeOut,
         );
   }
 }

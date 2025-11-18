@@ -75,13 +75,15 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
     if (!mounted) return;
     
     final provider = context.read<ShortcutProvider>();
-    final allShortcuts = List<ShortcutKey>.from(provider.shortcuts);
+    // Use allShortcuts instead of shortcuts to get all shortcuts by default
+    final allShortcuts = List<ShortcutKey>.from(provider.allShortcuts);
     
     // Sort alphabetically by shortcut_key only
     allShortcuts.sort((a, b) => a.shortcut.compareTo(b.shortcut));
     
     List<ShortcutKey> newFiltered;
     if (_searchQuery.isEmpty) {
+      // Show all shortcuts when no search query
       newFiltered = allShortcuts;
     } else {
       newFiltered = allShortcuts
@@ -93,13 +95,10 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
       newFiltered.sort((a, b) => a.shortcut.compareTo(b.shortcut));
     }
     
-    // Only update state if the list actually changed
-    if (newFiltered.length != _filteredShortcuts.length ||
-        !_listsEqual(newFiltered, _filteredShortcuts)) {
-      setState(() {
-        _filteredShortcuts = newFiltered;
-      });
-    }
+    // Always update to ensure shortcuts are displayed
+    setState(() {
+      _filteredShortcuts = newFiltered;
+    });
   }
 
   bool _listsEqual(List<ShortcutKey> list1, List<ShortcutKey> list2) {
@@ -124,18 +123,13 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
     // Listen to provider changes to update shortcuts list
     final provider = context.watch<ShortcutProvider>();
     
-    // Only update if shortcuts actually changed (not on every build)
-    if (provider.shortcuts.length != _filteredShortcuts.length || 
-        (_searchQuery.isEmpty && _filteredShortcuts.isEmpty && provider.shortcuts.isNotEmpty)) {
-      // Use a more stable approach - only update when shortcuts list actually changes
+    // Update when shortcuts list changes - use allShortcuts to ensure all are shown
+    if (provider.allShortcuts.length != _filteredShortcuts.length || 
+        (_searchQuery.isEmpty && _filteredShortcuts.isEmpty && provider.allShortcuts.isNotEmpty)) {
+      // Update shortcuts list when provider changes
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          final currentShortcuts = provider.shortcuts;
-          // Only update if the list actually changed
-          if (currentShortcuts.length != _filteredShortcuts.length ||
-              (_searchQuery.isEmpty && _filteredShortcuts.isEmpty && currentShortcuts.isNotEmpty)) {
-            _filterShortcuts();
-          }
+          _filterShortcuts();
         }
       });
     }
