@@ -8,6 +8,7 @@ import '../widgets/shortcut_card.dart';
 import '../widgets/animated_app_bar.dart';
 import 'create_shortcut_screen.dart';
 import 'image_lightbox_screen.dart';
+import 'settings_screen.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final List<ShortcutKey> _matchedShortcuts = [];
   bool _isSearching = false;
@@ -35,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -127,29 +128,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 onMenuTap: widget.onMenuTap,
                 onAddTap: _openCreateScreen,
                 onSettingsTap: () {
-                  // Navigate to settings
-                },
-                searchChip: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: TextField(
-                    controller: _searchController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      hintText: 'Search shortcuts...',
-                      hintStyle: TextStyle(color: Colors.white70),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const SettingsScreen(),
                     ),
-                    onChanged: _handleSearch,
-                    onSubmitted: _handleSearch,
-                  ),
-                ),
+                  );
+                },
               ),
               Expanded(
                 child: _buildContent(provider),
@@ -226,6 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: TextField(
+                controller: _inputController,
                 decoration: InputDecoration(
                   hintText: 'Enter shortcut key...',
                   border: OutlineInputBorder(
@@ -241,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _handleSearch(value);
                   }
                 },
+                textInputAction: TextInputAction.search,
               ),
             ),
             const SizedBox(width: 8),
@@ -249,7 +235,10 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.circular(24),
               child: InkWell(
                 onTap: () {
-                  // Submit search
+                  final value = _inputController.text;
+                  if (value.isNotEmpty) {
+                    _handleSearch(value);
+                  }
                 },
                 borderRadius: BorderRadius.circular(24),
                 child: const Padding(
