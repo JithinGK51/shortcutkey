@@ -11,6 +11,7 @@ import '../models/shortcut_key.dart';
 import '../widgets/shortcut_card.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:awesome_dialog/awesome_dialog.dart';
+import 'package:haptic_feedback/haptic_feedback.dart';
 import 'custom_animated_drawer.dart';
 import 'drawer_controller.dart';
 
@@ -413,9 +414,22 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            trailing: shortcut.favorite
-                ? const Icon(Icons.favorite, color: Colors.red, size: 20)
-                : null,
+            trailing: GestureDetector(
+              onTap: () async {
+                // Toggle favorite
+                await Haptics.vibrate(HapticsType.light);
+                await context.read<ShortcutProvider>().toggleFavorite(shortcut.id);
+                // Refresh the filtered list (provider already reloads shortcuts)
+                if (mounted) {
+                  _filterShortcuts();
+                }
+              },
+              child: Icon(
+                shortcut.favorite ? Icons.favorite : Icons.favorite_border,
+                color: shortcut.favorite ? Colors.red : Colors.white70,
+                size: 24,
+              ),
+            ),
             onTap: () {
               close();
               // Navigate to shortcut details or use it
