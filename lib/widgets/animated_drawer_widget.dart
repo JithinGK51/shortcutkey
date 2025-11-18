@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'dart:io';
 import '../theme/app_theme.dart';
 import '../screens/shortcut_list_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/export_import_screen.dart';
+import '../screens/create_shortcut_screen.dart';
+import '../providers/shortcut_provider.dart';
+import '../models/shortcut_key.dart';
+import '../widgets/shortcut_card.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:awesome_dialog/awesome_dialog.dart';
 import 'custom_animated_drawer.dart';
 import 'drawer_controller.dart';
 
@@ -23,6 +30,9 @@ class AnimatedDrawerWidget extends StatefulWidget {
 
 class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
   final GlobalKey<CustomAnimatedDrawerState> _drawerKey = GlobalKey();
+  final TextEditingController _searchController = TextEditingController();
+  List<ShortcutKey> _filteredShortcuts = [];
+  String _searchQuery = '';
 
   void toggle() {
     _drawerKey.currentState?.toggle();
@@ -41,10 +51,89 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
         close: close,
       );
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadShortcuts();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _loadShortcuts() {
+    final provider = context.read<ShortcutProvider>();
+    provider.loadShortcuts().then((_) {
+      if (mounted) {
+        _filterShortcuts();
+      }
+    });
+  }
+
+  void _filterShortcuts() {
+    if (!mounted) return;
+    
+    final provider = context.read<ShortcutProvider>();
+    // Use allShortcuts instead of shortcuts to get all shortcuts by default
+    final allShortcuts = List<ShortcutKey>.from(provider.allShortcuts);
+    
+    // Sort alphabetically by shortcut_key only
+    allShortcuts.sort((a, b) => a.shortcut.compareTo(b.shortcut));
+    
+    List<ShortcutKey> newFiltered;
+    if (_searchQuery.isEmpty) {
+      // Show all shortcuts when no search query
+      newFiltered = allShortcuts;
+    } else {
+      newFiltered = allShortcuts
+          .where((shortcut) =>
+              shortcut.shortcut.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              shortcut.title.toLowerCase().contains(_searchQuery.toLowerCase()))
+          .toList();
+      // Re-sort filtered results by shortcut_key
+      newFiltered.sort((a, b) => a.shortcut.compareTo(b.shortcut));
+    }
+    
+    // Always update to ensure shortcuts are displayed
+    setState(() {
+      _filteredShortcuts = newFiltered;
+    });
+  }
+
+  bool _listsEqual(List<ShortcutKey> list1, List<ShortcutKey> list2) {
+    if (list1.length != list2.length) return false;
+    for (int i = 0; i < list1.length; i++) {
+      if (list1[i].id != list2[i].id) return false;
+    }
+    return true;
+  }
+
+  void _onSearchChanged(String query) {
+    final trimmedQuery = query.trim();
+    setState(() {
+      _searchQuery = trimmedQuery;
+    });
+    // Immediate filter for better UX
+    _filterShortcuts();
   }
 
   @override
   Widget build(BuildContext context) {
+    // Listen to provider changes to update shortcuts list
+    final provider = context.watch<ShortcutProvider>();
+    
+    // Update when shortcuts list changes - use allShortcuts to ensure all are shown
+    if (provider.allShortcuts.length != _filteredShortcuts.length || 
+        (_searchQuery.isEmpty && _filteredShortcuts.isEmpty && provider.allShortcuts.isNotEmpty)) {
+      // Update shortcuts list when provider changes
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _filterShortcuts();
+        }
+      });
+    }
+    
     return CustomAnimatedDrawer(
       key: _drawerKey,
       drawer: _buildDrawerContent(context),
@@ -62,112 +151,278 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
         ),
       ),
       child: SafeArea(
-      child: Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Menu',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Menu',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
+            // Convex Buttons Section
+            _buildConvexButtons(context),
+            const SizedBox(height: 8),
+            // Search Bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Search by shortcut key...',
+                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, color: Colors.white70),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: Colors.white.withOpacity(0.2),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+                onChanged: _onSearchChanged,
+                onSubmitted: _onSearchChanged,
+              ),
+            ),
+            // Shortcuts List Header
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Shortcuts (A-Z by Key)',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            // Shortcuts List
+            Expanded(
+              child: _buildShortcutsList(context),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Version 1.0.0',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.7),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConvexButtons(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildConvexButton(
+            context,
+            icon: Icons.favorite,
+            label: 'Favorites',
+            onTap: () {
+              close();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ShortcutListScreen(
+                    favoritesOnly: true,
+                  ),
+                ),
+              );
+            },
           ),
-          Expanded(
-            child: ListView(
+          _buildConvexButton(
+            context,
+            icon: Icons.settings,
+            label: 'Settings',
+            onTap: () {
+              close();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const SettingsScreen(),
+                ),
+              );
+            },
+          ),
+          _buildConvexButton(
+            context,
+            icon: Icons.add,
+            label: 'Create',
+            onTap: () {
+              close();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const CreateShortcutScreen(),
+                ),
+              );
+            },
+          ),
+          _buildConvexButton(
+            context,
+            icon: Icons.list,
+            label: 'List',
+            onTap: () {
+              close();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ShortcutListScreen(),
+                ),
+              );
+            },
+          ),
+          _buildConvexButton(
+            context,
+            icon: Icons.import_export,
+            label: 'Export',
+            onTap: () {
+              close();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ExportImportScreen(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConvexButton(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _buildMenuItem(
-                  context,
-                  icon: Icons.favorite,
-                  title: 'Favorites',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => const ShortcutListScreen(
-                          favoritesOnly: true,
-                        ),
-                      ),
-                    );
-                  },
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
-                _buildMenuItem(
-                  context,
-                  icon: Icons.list,
-                  title: 'All Shortcuts',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => const ShortcutListScreen(),
-                      ),
-                    );
-                  },
-                ),
-                _buildMenuItem(
-                  context,
-                  icon: Icons.import_export,
-                  title: 'Export/Import',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => const ExportImportScreen(),
-                      ),
-                    );
-                  },
-                ),
-                _buildMenuItem(
-                  context,
-                  icon: Icons.settings,
-                  title: 'Settings',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => const SettingsScreen(),
-                      ),
-                    );
-                  },
-                ),
-                _buildMenuItem(
-                  context,
-                  icon: Icons.privacy_tip,
-                  title: 'Privacy',
-                  onTap: () {
-                    // Navigate to privacy
-                  },
-                ),
-                _buildMenuItem(
-                  context,
-                  icon: Icons.info,
-                  title: 'About',
-                  onTap: () {
-                    // Navigate to about
-                  },
-                ),
-                _buildMenuItem(
-                  context,
-                  icon: Icons.help,
-                  title: 'How to Use',
-                  onTap: () {
-                    // Navigate to help
-                  },
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Version 1.0.0',
+        ),
+      ),
+    );
+  }
+
+
+  Widget _buildShortcutsList(BuildContext context) {
+    if (_filteredShortcuts.isEmpty) {
+      return Center(
+        child: Text(
+          _searchQuery.isEmpty ? 'No shortcuts yet' : 'No results found',
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.7),
+            fontSize: 14,
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      itemCount: _filteredShortcuts.length,
+      itemBuilder: (context, index) {
+        final shortcut = _filteredShortcuts[index];
+        return Card(
+          color: Colors.white.withOpacity(0.1),
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: ListTile(
+            leading: shortcut.images.isNotEmpty
+                ? CircleAvatar(
+                    backgroundImage: FileImage(File(shortcut.images.first.path)),
+                    radius: 20,
+                    onBackgroundImageError: (exception, stackTrace) {
+                      // Handle error
+                    },
+                  )
+                : const CircleAvatar(
+                    backgroundColor: Colors.white24,
+                    child: Icon(Icons.keyboard, color: Colors.white, size: 20),
+                  ),
+            title: Text(
+              shortcut.shortcut,
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(
+              shortcut.title,
               style: TextStyle(
                 color: Colors.white.withOpacity(0.7),
                 fontSize: 12,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
+            trailing: shortcut.favorite
+                ? const Icon(Icons.favorite, color: Colors.red, size: 20)
+                : null,
+            onTap: () {
+              close();
+              // Navigate to shortcut details or use it
+            },
           ),
-        ],
-      ),
-      ),
+        );
+      },
     );
   }
 
