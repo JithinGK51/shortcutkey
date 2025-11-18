@@ -21,11 +21,25 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+// Chat message model
+class ChatMessage {
+  final String query;
+  final List<ShortcutKey> shortcuts;
+  final DateTime timestamp;
+
+  ChatMessage({
+    required this.query,
+    required this.shortcuts,
+    DateTime? timestamp,
+  }) : timestamp = timestamp ?? DateTime.now();
+}
+
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final List<ShortcutKey> _matchedShortcuts = [];
+  final List<ChatMessage> _chatMessages = [];
   bool _isSearching = false;
+  String _currentSearchQuery = '';
 
   @override
   void initState() {
@@ -43,14 +57,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _clearScreen() async {
-    if (_matchedShortcuts.isEmpty) return;
+    if (_chatMessages.isEmpty) return;
 
     // Haptic feedback
     await Haptics.vibrate(HapticsType.medium);
 
     // Animate clearing with fade out - remove all at once with animation
     setState(() {
-      _matchedShortcuts.clear();
+      _chatMessages.clear();
     });
 
     // Clear input
@@ -67,35 +81,47 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleSearch(String query) {
-    if (query.isEmpty) {
-      setState(() {
-        _matchedShortcuts.clear();
-        _isSearching = false;
-      });
+    final trimmedQuery = query.trim();
+    if (trimmedQuery.isEmpty) {
       return;
     }
 
+    // Store the query before clearing input
+    _currentSearchQuery = trimmedQuery;
+    
+    // Clear input immediately
+    _inputController.clear();
+
+    // Add user message immediately
     setState(() {
       _isSearching = true;
     });
 
-    context.read<ShortcutProvider>().searchShortcuts(query).then((_) {
+    context.read<ShortcutProvider>().searchShortcuts(trimmedQuery).then((_) {
       final provider = context.read<ShortcutProvider>();
       setState(() {
-        _matchedShortcuts.clear();
-        if (provider.shortcuts.isNotEmpty) {
-          _matchedShortcuts.addAll(provider.shortcuts);
-          // Scroll to show the matched card
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (_scrollController.hasClients) {
-              _scrollController.animateTo(
-                _scrollController.position.maxScrollExtent,
-                duration: AppTheme.normalDuration,
-                curve: AppTheme.entranceCurve,
-              );
-            }
-          });
-        }
+        _isSearching = false;
+        _currentSearchQuery = '';
+        // Add new chat message with query and results
+        final matchedShortcuts = provider.shortcuts.isNotEmpty
+            ? List<ShortcutKey>.from(provider.shortcuts)
+            : <ShortcutKey>[];
+        
+        _chatMessages.add(ChatMessage(
+          query: trimmedQuery,
+          shortcuts: matchedShortcuts,
+        ));
+
+        // Scroll to show the new messages
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: AppTheme.normalDuration,
+              curve: AppTheme.entranceCurve,
+            );
+          }
+        });
       });
     });
   }
@@ -173,11 +199,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildContent(ShortcutProvider provider) {
-    if (provider.isLoading && _matchedShortcuts.isEmpty) {
+    if (provider.isLoading && _chatMessages.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_matchedShortcuts.isEmpty && !_isSearching) {
+    if (_chatMessages.isEmpty && !_isSearching) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -200,15 +226,230 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    // Calculate total items count
+    int totalItems = 0;
+    for (var chatMessage in _chatMessages) {
+      totalItems += 1; // User message
+      if (chatMessage.shortcuts.isEmpty) {
+        totalItems += 1; // No results message
+      } else {
+        totalItems += chatMessage.shortcuts.length; // Shortcut results
+      }
+    }
+    // If searching, add user message + loading message
+    if (_isSearching) {
+      totalItems += 2; // User message + loading message
+    }
+
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: _matchedShortcuts.length,
+      itemCount: totalItems,
       itemBuilder: (context, index) {
-        final shortcut = _matchedShortcuts[index];
-        return _buildChatBubble(shortcut, index);
+        int currentIndex = 0;
+        for (int i = 0; i < _chatMessages.length; i++) {
+          final chatMessage = _chatMessages[i];
+          
+          // User query message
+          if (currentIndex == index) {
+            return _buildUserMessage(chatMessage.query, i * 100);
+          }
+          currentIndex++;
+          
+          // Shortcut results or no results message
+          if (chatMessage.shortcuts.isEmpty) {
+            if (currentIndex == index) {
+              return _buildNoResultsMessage(i * 100 + 50);
+            }
+            currentIndex++;
+          } else {
+            for (int j = 0; j < chatMessage.shortcuts.length; j++) {
+              if (currentIndex == index) {
+                return _buildChatBubble(
+                  chatMessage.shortcuts[j],
+                  i * 100 + j + 1,
+                );
+              }
+              currentIndex++;
+            }
+          }
+        }
+        
+        // If searching, show user message + loading message
+        if (_isSearching) {
+          if (currentIndex == index) {
+            // Show the query that's being searched
+            return _buildUserMessage(_currentSearchQuery, _chatMessages.length * 100);
+          }
+          currentIndex++;
+          if (currentIndex == index) {
+            return _buildLoadingMessage();
+          }
+        }
+        
+        return const SizedBox.shrink();
       },
     );
+  }
+
+  Widget _buildUserMessage(String query, int delay) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          // Avatar
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: Colors.white.withOpacity(0.3),
+            child: const Icon(
+              Icons.person,
+              size: 16,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.75,
+              ),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(18).copyWith(
+                  bottomLeft: const Radius.circular(4),
+                ),
+              ),
+              child: Text(
+                query,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ).animate()
+        .fadeIn(
+          duration: AppTheme.normalDuration,
+          delay: Duration(milliseconds: delay),
+        )
+        .slideX(
+          begin: -0.2,
+          end: 0,
+          duration: AppTheme.normalDuration,
+          delay: Duration(milliseconds: delay),
+          curve: AppTheme.entranceCurve,
+        );
+  }
+
+  Widget _buildLoadingMessage() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18).copyWith(
+                  bottomRight: const Radius.circular(4),
+                ),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Searching...',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: AppTheme.accentColor,
+            child: const Icon(
+              Icons.keyboard,
+              size: 16,
+              color: Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNoResultsMessage(int delay) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18).copyWith(
+                  bottomRight: const Radius.circular(4),
+                ),
+              ),
+              child: const Text(
+                'No shortcuts found',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: AppTheme.accentColor,
+            child: const Icon(
+              Icons.keyboard,
+              size: 16,
+              color: Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    ).animate()
+        .fadeIn(
+          duration: AppTheme.normalDuration,
+          delay: Duration(milliseconds: delay),
+        )
+        .slideX(
+          begin: 0.2,
+          end: 0,
+          duration: AppTheme.normalDuration,
+          delay: Duration(milliseconds: delay),
+          curve: AppTheme.entranceCurve,
+        );
   }
 
   Widget _buildInputField() {
