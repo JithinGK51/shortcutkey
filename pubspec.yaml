@@ -46,6 +46,8 @@ dependencies:
   url_launcher: ^6.2.5
   haptic_feedback: ^0.6.0
   flutter_animate: ^4.5.0
+  awesome_dialog: ^3.3.0
+  convex_bottom_bar: ^3.2.0
   
   # Rich Text
   flutter_quill: ^10.4.0
