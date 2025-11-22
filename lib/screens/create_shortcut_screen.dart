@@ -76,6 +76,48 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final provider = context.read<ShortcutProvider>();
+      final title = _titleController.text.trim();
+      final shortcutKey = _shortcutController.text.trim();
+
+      // Check for duplicates (exclude current shortcut if editing)
+      final excludeId = widget.existingShortcut?.id;
+      
+      final shortcutKeyExists = await provider.shortcutKeyExists(
+        shortcutKey,
+        excludeId: excludeId,
+      );
+      final titleExists = await provider.titleExists(
+        title,
+        excludeId: excludeId,
+      );
+
+      if (shortcutKeyExists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('A shortcut with this key already exists. Please use a different shortcut key.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      if (titleExists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('A shortcut with this title already exists. Please use a different title.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
       final storage = StorageService();
       final images = <ShortcutKeyImage>[];
 
@@ -91,8 +133,8 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
 
       final shortcut = ShortcutKey(
         id: widget.existingShortcut?.id,
-        title: _titleController.text,
-        shortcut: _shortcutController.text,
+        title: title,
+        shortcut: shortcutKey,
         images: images,
         descriptionChunks: chunks,
         links: _links,
@@ -100,7 +142,6 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
         favorite: _isFavorite,
       );
 
-      final provider = context.read<ShortcutProvider>();
       if (widget.existingShortcut != null) {
         await provider.updateShortcut(shortcut);
       } else {

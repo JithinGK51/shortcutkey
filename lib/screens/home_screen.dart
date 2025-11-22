@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:haptic_feedback/haptic_feedback.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
@@ -616,6 +617,63 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  
+                  // Links
+                  if (shortcut.links.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: shortcut.links.map((link) {
+                        return InkWell(
+                          onTap: () async {
+                            final uri = Uri.tryParse(link);
+                            if (uri != null && await canLaunchUrl(uri)) {
+                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.accentColor.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppTheme.accentColor,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.link,
+                                  size: 12,
+                                  color: Colors.blue,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    link.length > 25
+                                        ? '${link.substring(0, 25)}...'
+                                        : link,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.blue,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ],
                   

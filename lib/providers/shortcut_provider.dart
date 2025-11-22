@@ -121,5 +121,23 @@ class ShortcutProvider with ChangeNotifier {
       return null;
     }
   }
+
+  Future<bool> shortcutKeyExists(String shortcutKey, {String? excludeId}) async {
+    try {
+      return await _db.shortcutKeyExists(shortcutKey, excludeId: excludeId);
+    } catch (e) {
+      debugPrint('Error checking shortcut key existence: $e');
+      return false;
+    }
+  }
+
+  Future<bool> titleExists(String title, {String? excludeId}) async {
+    try {
+      return await _db.titleExists(title, excludeId: excludeId);
+    } catch (e) {
+      debugPrint('Error checking title existence: $e');
+      return false;
+    }
+  }
 }
 
