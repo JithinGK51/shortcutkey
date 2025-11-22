@@ -7,13 +7,16 @@ import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/animated_drawer_widget.dart';
 import 'widgets/drawer_controller.dart' as drawer_ctrl;
+import 'services/ads_service.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+  // Initialize ads service
+  await AdsService().initialize();
   runApp(const MyApp());
 }
 
@@ -29,12 +32,13 @@ class MyApp extends StatelessWidget {
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
+          final accentColor = AppTheme.getAccentColor(settings.accentColorIndex);
           return MaterialApp(
             title: 'Keyboard Shortcuts Manager',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+            theme: AppTheme.getLightTheme(accentColor),
+            darkTheme: AppTheme.getDarkTheme(accentColor),
+            themeMode: settings.themeMode,
             localizationsDelegates: const [
               // Add localization delegates here
             ],

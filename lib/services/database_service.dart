@@ -201,8 +201,31 @@ class DatabaseService {
 
   Future<List<ShortcutKey>> searchShortcuts(String query) async {
     final db = await database;
-    final searchTerm = query.toLowerCase();
+    final searchTerm = query.trim().toLowerCase();
 
+    // First, try exact shortcut match
+    final exactMatches = await db.query(
+      'shortcuts',
+      where: 'LOWER(shortcut) = ?',
+      whereArgs: [searchTerm],
+      orderBy: 'updated_at DESC',
+    );
+
+    if (exactMatches.isNotEmpty) {
+      // If exact match found, return only exact matches
+      final shortcuts = <ShortcutKey>[];
+      for (final map in exactMatches) {
+        final images = await db.query(
+          'images',
+          where: 'shortcut_id = ?',
+          whereArgs: [map['id']],
+        );
+        shortcuts.add(_mapToShortcut(map, images)!);
+      }
+      return shortcuts;
+    }
+
+    // Otherwise, do fuzzy search
     final maps = await db.rawQuery('''
       SELECT DISTINCT s.* FROM shortcuts s
       LEFT JOIN search_index si ON s.id = si.shortcut_id
@@ -223,6 +246,36 @@ class DatabaseService {
     }
 
     return shortcuts;
+  }
+
+  Future<bool> shortcutKeyExists(String shortcutKey, {String? excludeId}) async {
+    final db = await database;
+    final maps = await db.query(
+      'shortcuts',
+      where: excludeId != null
+          ? 'LOWER(shortcut) = ? AND id != ?'
+          : 'LOWER(shortcut) = ?',
+      whereArgs: excludeId != null
+          ? [shortcutKey.toLowerCase(), excludeId]
+          : [shortcutKey.toLowerCase()],
+      limit: 1,
+    );
+    return maps.isNotEmpty;
+  }
+
+  Future<bool> titleExists(String title, {String? excludeId}) async {
+    final db = await database;
+    final maps = await db.query(
+      'shortcuts',
+      where: excludeId != null
+          ? 'LOWER(title) = ? AND id != ?'
+          : 'LOWER(title) = ?',
+      whereArgs: excludeId != null
+          ? [title.toLowerCase(), excludeId]
+          : [title.toLowerCase()],
+      limit: 1,
+    );
+    return maps.isNotEmpty;
   }
 
   ShortcutKey? _mapToShortcut(Map<String, dynamic> map, List<Map<String, dynamic>> imageMaps) {
