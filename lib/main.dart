@@ -7,13 +7,16 @@ import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/animated_drawer_widget.dart';
 import 'widgets/drawer_controller.dart' as drawer_ctrl;
+import 'services/ads_service.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+  // Initialize ads service
+  await AdsService().initialize();
   runApp(const MyApp());
 }
 
