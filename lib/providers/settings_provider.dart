@@ -6,16 +6,19 @@ class SettingsProvider with ChangeNotifier {
   static const String _keyReducedMotion = 'reduced_motion';
   static const String _keyLargeTapTargets = 'large_tap_targets';
   static const String _keyHaptics = 'haptics_enabled';
+  static const String _keyAccentColor = 'accent_color';
 
   bool _isDarkMode = true;
   bool _reducedMotion = false;
   bool _largeTapTargets = false;
   bool _hapticsEnabled = true;
+  int _accentColorIndex = 0; // Default to first color (Yellow/Gold)
 
   bool get isDarkMode => _isDarkMode;
   bool get reducedMotion => _reducedMotion;
   bool get largeTapTargets => _largeTapTargets;
   bool get hapticsEnabled => _hapticsEnabled;
+  int get accentColorIndex => _accentColorIndex;
 
   SettingsProvider() {
     _loadSettings();
@@ -28,6 +31,7 @@ class SettingsProvider with ChangeNotifier {
       _reducedMotion = prefs.getBool(_keyReducedMotion) ?? false;
       _largeTapTargets = prefs.getBool(_keyLargeTapTargets) ?? false;
       _hapticsEnabled = prefs.getBool(_keyHaptics) ?? true;
+      _accentColorIndex = prefs.getInt(_keyAccentColor) ?? 0;
       notifyListeners();
     } catch (e) {
       debugPrint('Error loading settings: $e');
@@ -75,6 +79,17 @@ class SettingsProvider with ChangeNotifier {
       await prefs.setBool(_keyHaptics, value);
     } catch (e) {
       debugPrint('Error saving haptics: $e');
+    }
+  }
+
+  Future<void> setAccentColorIndex(int index) async {
+    _accentColorIndex = index;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_keyAccentColor, index);
+    } catch (e) {
+      debugPrint('Error saving accent color: $e');
     }
   }
 }
