@@ -113,7 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildSection(String title, List<Widget> children) {
-    final isExpanded = _expandedSections[title] ?? true;
+    final isExpanded = _expandedSections[title] ?? false;
     return Card(
       margin: const EdgeInsets.all(8),
       child: ExpansionTile(

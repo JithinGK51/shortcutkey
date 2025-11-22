@@ -13,6 +13,7 @@ class ShortcutProvider with ChangeNotifier {
   String _searchQuery = '';
 
   List<ShortcutKey> get shortcuts => _filteredShortcuts;
+  List<ShortcutKey> get allShortcuts => _shortcuts; // Get all shortcuts (not filtered)
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
 
@@ -35,17 +36,16 @@ class ShortcutProvider with ChangeNotifier {
     _searchQuery = query;
     if (query.isEmpty) {
       _filteredShortcuts = _shortcuts;
-    } else {
-      _isLoading = true;
       notifyListeners();
-      try {
-        _filteredShortcuts = await _db.searchShortcuts(query);
-      } catch (e) {
-        debugPrint('Error searching shortcuts: $e');
-        _filteredShortcuts = [];
-      } finally {
-        _isLoading = false;
-      }
+      return;
+    }
+    
+    // Optimize: Don't set loading for fast searches, only notify when done
+    try {
+      _filteredShortcuts = await _db.searchShortcuts(query);
+    } catch (e) {
+      debugPrint('Error searching shortcuts: $e');
+      _filteredShortcuts = [];
     }
     notifyListeners();
   }
@@ -119,6 +119,24 @@ class ShortcutProvider with ChangeNotifier {
     } catch (e) {
       debugPrint('Error getting shortcut: $e');
       return null;
+    }
+  }
+
+  Future<bool> shortcutKeyExists(String shortcutKey, {String? excludeId}) async {
+    try {
+      return await _db.shortcutKeyExists(shortcutKey, excludeId: excludeId);
+    } catch (e) {
+      debugPrint('Error checking shortcut key existence: $e');
+      return false;
+    }
+  }
+
+  Future<bool> titleExists(String title, {String? excludeId}) async {
+    try {
+      return await _db.titleExists(title, excludeId: excludeId);
+    } catch (e) {
+      debugPrint('Error checking title existence: $e');
+      return false;
     }
   }
 }
