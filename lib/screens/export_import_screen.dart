@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +14,9 @@ import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
 import '../services/export_service.dart';
 import '../services/ads_service.dart';
+import '../services/banner_ads_service.dart';
 import '../widgets/connectivity_check_widget.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 class ExportImportScreen extends StatefulWidget {
   const ExportImportScreen({super.key});
@@ -30,17 +33,72 @@ class _ExportImportScreenState extends State<ExportImportScreen>
   double _progress = 0.0;
   final ExportService _exportService = ExportService();
   final AdsService _adsService = AdsService();
+  final BannerAdsService _bannerAdsService = BannerAdsService();
+  
+  BannerAd? _topBannerAd;
+  BannerAd? _bottomBannerAd;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _adsService.loadRewardedAd();
+    // Load banner ads after a short delay to ensure connectivity is ready
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadBannerAds();
+    });
+  }
+
+  void _loadBannerAds() {
+    debugPrint('Loading banner ads...');
+    
+    // Load top banner ad
+    _bannerAdsService.loadTopBannerAd(
+      onAdLoaded: (ad) {
+        debugPrint('Top banner ad loaded successfully');
+        if (mounted) {
+          setState(() {
+            _topBannerAd = ad;
+          });
+        }
+      },
+      onAdFailedToLoad: (error) {
+        debugPrint('Top banner ad failed: ${error.code} - ${error.message}');
+        if (mounted) {
+          setState(() {
+            _topBannerAd = null;
+          });
+        }
+      },
+    );
+
+    // Load bottom banner ad
+    _bannerAdsService.loadBottomBannerAd(
+      onAdLoaded: (ad) {
+        debugPrint('Bottom banner ad loaded successfully');
+        if (mounted) {
+          setState(() {
+            _bottomBannerAd = ad;
+          });
+        }
+      },
+      onAdFailedToLoad: (error) {
+        debugPrint('Bottom banner ad failed: ${error.code} - ${error.message}');
+        if (mounted) {
+          setState(() {
+            _bottomBannerAd = null;
+          });
+        }
+      },
+    );
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _topBannerAd?.dispose();
+    _bottomBannerAd?.dispose();
+    _bannerAdsService.dispose();
     super.dispose();
   }
 
@@ -276,10 +334,14 @@ class _ExportImportScreenState extends State<ExportImportScreen>
   Widget build(BuildContext context) {
     return ConnectivityCheckWidget(
       onConnected: () {
-        // Connection established
+        // Connection established - reload banner ads
+        if (mounted) {
+          _loadBannerAds();
+        }
       },
       onDisconnected: () {
         // Connection lost
+        debugPrint('Connection lost - banner ads may not load');
       },
       child: Scaffold(
         appBar: AppBar(
@@ -292,11 +354,60 @@ class _ExportImportScreenState extends State<ExportImportScreen>
             ],
           ),
         ),
-        body: TabBarView(
-          controller: _tabController,
+        body: Column(
           children: [
-            _buildExportTab(),
-            _buildImportTab(),
+            // Top Banner Ad - Always show container
+            Container(
+              alignment: Alignment.center,
+              width: double.infinity,
+              height: _topBannerAd != null 
+                  ? _topBannerAd!.size.height.toDouble() 
+                  : 50.0,
+              color: _topBannerAd != null ? Colors.grey[200] : Colors.transparent,
+              child: _topBannerAd != null
+                  ? AdWidget(ad: _topBannerAd!)
+                  : const SizedBox(
+                      height: 50,
+                      child: Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+            ),
+            // Tab Content
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildExportTab(),
+                  _buildImportTab(),
+                ],
+              ),
+            ),
+            // Bottom Banner Ad - Always show container
+            Container(
+              alignment: Alignment.center,
+              width: double.infinity,
+              height: _bottomBannerAd != null 
+                  ? _bottomBannerAd!.size.height.toDouble() 
+                  : 50.0,
+              color: _bottomBannerAd != null ? Colors.grey[200] : Colors.transparent,
+              child: _bottomBannerAd != null
+                  ? AdWidget(ad: _bottomBannerAd!)
+                  : const SizedBox(
+                      height: 50,
+                      child: Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+            ),
           ],
         ),
       ),
