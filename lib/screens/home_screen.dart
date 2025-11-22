@@ -6,6 +6,7 @@ import 'dart:io';
 import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import '../widgets/shortcut_card.dart';
 import '../widgets/animated_app_bar.dart';
 import 'create_shortcut_screen.dart';
@@ -391,7 +392,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           CircleAvatar(
             radius: 16,
-            backgroundColor: AppTheme.accentColor,
+            backgroundColor: context.accentColor,
             child: const Icon(
               Icons.keyboard,
               size: 16,
@@ -431,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           CircleAvatar(
             radius: 16,
-            backgroundColor: AppTheme.accentColor,
+            backgroundColor: context.accentColor,
             child: const Icon(
               Icons.keyboard,
               size: 16,
@@ -494,7 +495,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 8),
             Material(
-              color: AppTheme.accentColor,
+              color: context.accentColor,
               borderRadius: BorderRadius.circular(24),
               child: InkWell(
                 onTap: () {
@@ -590,7 +591,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.accentColor,
+                          color: context.accentColor,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -640,10 +641,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.accentColor.withOpacity(0.2),
+                              color: context.accentColor.withOpacity(0.2),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: AppTheme.accentColor,
+                                color: context.accentColor,
                                 width: 1,
                               ),
                             ),
@@ -713,7 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // Avatar
           CircleAvatar(
             radius: 16,
-            backgroundColor: AppTheme.accentColor,
+            backgroundColor: context.accentColor,
             child: const Icon(
               Icons.keyboard,
               size: 16,

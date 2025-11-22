@@ -7,6 +7,7 @@ import '../models/shortcut_key.dart';
 import '../providers/shortcut_provider.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import '../widgets/animated_app_bar.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -261,7 +262,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
             ElevatedButton(
               onPressed: _isLoading ? null : _saveShortcut,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accentColor,
+                backgroundColor: context.accentColor,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

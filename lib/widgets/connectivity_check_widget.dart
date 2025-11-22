@@ -112,7 +112,7 @@ class _ConnectivityCheckWidgetState extends State<ConnectivityCheckWidget>
               color: AppTheme.primaryColor,
             )
                 .animate(onPlay: (controller) => controller.repeat())
-                .shimmer(duration: 1200.ms, color: AppTheme.accentColor)
+                .shimmer(duration: 1200.ms, color: Theme.of(context).colorScheme.secondary)
                 .scale(
                   begin: const Offset(0.8, 0.8),
                   end: const Offset(1.0, 1.0),
@@ -210,7 +210,7 @@ class _ConnectivityCheckWidgetState extends State<ConnectivityCheckWidget>
                       color: AppTheme.primaryColor,
                     )
                         .animate(onPlay: (controller) => controller.repeat())
-                        .shimmer(duration: 1500.ms, color: AppTheme.accentColor)
+                        .shimmer(duration: 1500.ms, color: Theme.of(context).colorScheme.secondary)
                         .scale(
                           begin: const Offset(1.0, 1.0),
                           end: const Offset(1.2, 1.2),
@@ -231,7 +231,7 @@ class _ConnectivityCheckWidgetState extends State<ConnectivityCheckWidget>
                       color: AppTheme.primaryColor,
                     )
                         .animate(onPlay: (controller) => controller.repeat())
-                        .shimmer(duration: 1500.ms, color: AppTheme.accentColor, delay: 500.ms)
+                        .shimmer(duration: 1500.ms, color: Theme.of(context).colorScheme.secondary, delay: 500.ms)
                         .scale(
                           begin: const Offset(1.0, 1.0),
                           end: const Offset(1.2, 1.2),

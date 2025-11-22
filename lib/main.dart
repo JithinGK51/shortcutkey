@@ -32,11 +32,12 @@ class MyApp extends StatelessWidget {
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
+          final accentColor = AppTheme.getAccentColor(settings.accentColorIndex);
           return MaterialApp(
             title: 'Keyboard Shortcuts Manager',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
+            theme: AppTheme.getLightTheme(accentColor),
+            darkTheme: AppTheme.getDarkTheme(accentColor),
             themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
             localizationsDelegates: const [
               // Add localization delegates here

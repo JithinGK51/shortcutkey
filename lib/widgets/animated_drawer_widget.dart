@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import '../screens/shortcut_list_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/export_import_screen.dart';
@@ -323,6 +324,7 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
     required String label,
     required VoidCallback onTap,
   }) {
+    final accentColor = context.accentColor;
     return Expanded(
       child: Material(
         color: Colors.transparent,
@@ -337,22 +339,26 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: accentColor.withOpacity(0.3),
                     shape: BoxShape.circle,
+                    border: Border.all(
+                      color: accentColor.withOpacity(0.5),
+                      width: 1.5,
+                    ),
                   ),
                   child: Icon(
                     icon,
-                    color: Colors.white,
+                    color: accentColor,
                     size: 20,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: accentColor,
                     fontSize: 10,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
@@ -385,9 +391,17 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
       itemCount: _filteredShortcuts.length,
       itemBuilder: (context, index) {
         final shortcut = _filteredShortcuts[index];
+        final accentColor = context.accentColor;
         return Card(
           color: Colors.white.withOpacity(0.1),
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: accentColor.withOpacity(0.3),
+              width: 1,
+            ),
+          ),
           child: ListTile(
             leading: shortcut.images.isNotEmpty
                 ? CircleAvatar(
@@ -397,13 +411,21 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
                       // Handle error
                     },
                   )
-                : const CircleAvatar(
-                    backgroundColor: Colors.white24,
-                    child: Icon(Icons.keyboard, color: Colors.white, size: 20),
+                : CircleAvatar(
+                    backgroundColor: context.accentColor.withOpacity(0.3),
+                    child: Icon(
+                      Icons.keyboard,
+                      color: context.accentColor,
+                      size: 20,
+                    ),
                   ),
             title: Text(
               shortcut.shortcut,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             subtitle: Text(
               shortcut.title,
@@ -424,10 +446,21 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
                   _filterShortcuts();
                 }
               },
-              child: Icon(
-                shortcut.favorite ? Icons.favorite : Icons.favorite_border,
-                color: shortcut.favorite ? Colors.red : Colors.white70,
-                size: 24,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: shortcut.favorite
+                      ? context.accentColor.withOpacity(0.2)
+                      : Colors.transparent,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  shortcut.favorite ? Icons.favorite : Icons.favorite_border,
+                  color: shortcut.favorite
+                      ? context.accentColor
+                      : Colors.white70,
+                  size: 24,
+                ),
               ),
             ),
             onTap: () {

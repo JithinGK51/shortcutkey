@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 class ShortcutCard extends StatelessWidget {
@@ -80,7 +81,7 @@ class ShortcutCard extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.accentColor,
+                          color: context.accentColor,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -131,14 +132,14 @@ class ShortcutCard extends StatelessWidget {
                               horizontal: 12,
                               vertical: 6,
                             ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.accentColor.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: AppTheme.accentColor,
-                                width: 1,
-                              ),
+                          decoration: BoxDecoration(
+                            color: context.accentColor.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: context.accentColor,
+                              width: 1,
                             ),
+                          ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
