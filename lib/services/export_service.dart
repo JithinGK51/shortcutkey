@@ -48,7 +48,7 @@ class ExportService {
     return file;
   }
 
-  /// Export shortcuts to IFC format (ZIP with images + metadata)
+  /// Export shortcuts to IFC format (ZIP with CSV, images, links, and metadata)
   Future<File> exportToIFC(List<ShortcutKey> shortcuts) async {
     final archive = Archive();
     
@@ -57,6 +57,39 @@ class ExportService {
     final metadataJson = jsonEncode(metadata);
     final metadataBytes = utf8.encode(metadataJson);
     archive.addFile(ArchiveFile('metadata.json', metadataBytes.length, metadataBytes));
+    
+    // Create CSV file with all shortcut data
+    final csvBuffer = StringBuffer();
+    
+    // CSV Header with all fields including links
+    csvBuffer.writeln('ID,Title,Shortcut,Description,Images,Image Paths,Links,Tags,Favorite,Created At,Updated At');
+    
+    // CSV Rows
+    for (final shortcut in shortcuts) {
+      final description = shortcut.description.replaceAll('"', '""').replaceAll('\n', ' ').replaceAll('\r', ' ');
+      final images = shortcut.images.map((img) => path.basename(img.path)).join('; ');
+      final imagePaths = shortcut.images.map((img) => img.path).join('; ');
+      final links = shortcut.links.join('; ');
+      final tags = shortcut.tags.join('; ');
+      
+      csvBuffer.writeln([
+        '"${shortcut.id}"',
+        '"${shortcut.title.replaceAll('"', '""')}"',
+        '"${shortcut.shortcut.replaceAll('"', '""')}"',
+        '"$description"',
+        '"${images.replaceAll('"', '""')}"',
+        '"${imagePaths.replaceAll('"', '""')}"',
+        '"${links.replaceAll('"', '""')}"',
+        '"${tags.replaceAll('"', '""')}"',
+        shortcut.favorite ? '1' : '0',
+        '"${shortcut.createdAt.toIso8601String()}"',
+        '"${shortcut.updatedAt.toIso8601String()}"',
+      ].join(','));
+    }
+    
+    // Add CSV to archive
+    final csvBytes = utf8.encode(csvBuffer.toString());
+    archive.addFile(ArchiveFile('shortcuts.csv', csvBytes.length, csvBytes));
     
     // Add images to archive
     final Set<String> addedImages = {};
@@ -86,6 +119,23 @@ class ExportService {
       }
     }
     
+    // Create links file (text file with all links)
+    final linksBuffer = StringBuffer();
+    linksBuffer.writeln('Shortcut Links Export');
+    linksBuffer.writeln('====================');
+    linksBuffer.writeln('');
+    for (final shortcut in shortcuts) {
+      if (shortcut.links.isNotEmpty) {
+        linksBuffer.writeln('${shortcut.title} (${shortcut.shortcut}):');
+        for (final link in shortcut.links) {
+          linksBuffer.writeln('  - $link');
+        }
+        linksBuffer.writeln('');
+      }
+    }
+    final linksBytes = utf8.encode(linksBuffer.toString());
+    archive.addFile(ArchiveFile('links.txt', linksBytes.length, linksBytes));
+    
     // Create description chunks directory
     for (final shortcut in shortcuts) {
       if (shortcut.descriptionChunks.isNotEmpty) {
@@ -95,7 +145,26 @@ class ExportService {
       }
     }
     
-    // Create manifest file
+    // Create index.json file with summary information
+    final indexData = {
+      'version': '1.0',
+      'exportDate': DateTime.now().toIso8601String(),
+      'totalShortcuts': shortcuts.length,
+      'totalImages': addedImages.length,
+      'totalLinks': shortcuts.fold<int>(0, (sum, s) => sum + s.links.length),
+      'format': 'IFC',
+      'files': {
+        'metadata.json': 'Complete shortcut data in JSON format',
+        'shortcuts.csv': 'Complete shortcut data in CSV format (spreadsheet compatible)',
+        'links.txt': 'All links organized by shortcut',
+        'images/': 'All shortcut images',
+        'chunks/': 'Description chunks for large descriptions',
+      },
+    };
+    final indexBytes = utf8.encode(jsonEncode(indexData));
+    archive.addFile(ArchiveFile('index.json', indexBytes.length, indexBytes));
+    
+    // Create manifest file (for backward compatibility)
     final manifest = {
       'version': '1.0',
       'exportDate': DateTime.now().toIso8601String(),
@@ -113,9 +182,9 @@ class ExportService {
       throw Exception('Failed to create IFC archive');
     }
     
-    // Save to temporary file
+    // Save to temporary file as .zip
     final tempDir = await getTemporaryDirectory();
-    final file = File(path.join(tempDir.path, 'shortcuts_export_${DateTime.now().millisecondsSinceEpoch}.ifczip'));
+    final file = File(path.join(tempDir.path, 'shortcuts_export_${DateTime.now().millisecondsSinceEpoch}.zip'));
     await file.writeAsBytes(zipBytes);
     
     return file;
@@ -126,13 +195,13 @@ class ExportService {
     final bytes = await ifcFile.readAsBytes();
     final archive = ZipDecoder().decodeBytes(bytes);
     
-    // Read manifest
-    final manifestFile = archive.findFile('manifest.json');
+    // Read manifest or index.json (for newer exports)
+    final manifestFile = archive.findFile('manifest.json') ?? archive.findFile('index.json');
     if (manifestFile == null) {
-      throw Exception('Invalid IFC file: manifest.json not found');
+      throw Exception('Invalid IFC file: manifest.json or index.json not found');
     }
     
-    // Read metadata
+    // Read metadata (required)
     final metadataFile = archive.findFile('metadata.json');
     if (metadataFile == null) {
       throw Exception('Invalid IFC file: metadata.json not found');

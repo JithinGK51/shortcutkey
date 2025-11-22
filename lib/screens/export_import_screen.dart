@@ -261,7 +261,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['json', 'csv', 'ifczip'],
+        allowedExtensions: ['json', 'csv', 'zip', 'ifczip'],
       );
 
       if (result != null && result.files.single.path != null) {
@@ -279,7 +279,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
           final content = await file.readAsString();
           final json = jsonDecode(content) as List;
           shortcutsToImport = json.map((item) => ShortcutKey.fromJson(item)).toList();
-        } else if (extension == '.ifczip') {
+        } else if (extension == '.zip' || extension == '.ifczip') {
           shortcutsToImport = await _exportService.importFromIFC(file);
         } else if (extension == '.csv') {
           // CSV import can be implemented if needed
@@ -450,7 +450,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
         const SizedBox(height: 16),
         _buildFormatOption('JSON', 'Export as JSON file', Icons.code),
         _buildFormatOption('CSV', 'Export as CSV file (spreadsheet compatible)', Icons.table_chart),
-        _buildFormatOption('IFC', 'Export as IFC package (images + metadata)', Icons.archive),
+        _buildFormatOption('IFC', 'Export as IFC.zip package (CSV + images + links + metadata)', Icons.archive),
         if (_isExporting) ...[
           const SizedBox(height: 24),
           const Center(
@@ -483,7 +483,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
         ),
         const SizedBox(height: 8),
         Text(
-          'Supported formats: JSON, IFC (ZIP)',
+          'Supported formats: JSON, CSV, ZIP (IFC format)',
           style: TextStyle(
             fontSize: 14,
             color: Colors.grey[600],
