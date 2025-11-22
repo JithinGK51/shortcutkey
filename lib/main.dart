@@ -38,7 +38,7 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.getLightTheme(accentColor),
             darkTheme: AppTheme.getDarkTheme(accentColor),
-            themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+            themeMode: settings.themeMode,
             localizationsDelegates: const [
               // Add localization delegates here
             ],

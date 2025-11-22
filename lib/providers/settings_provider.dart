@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsProvider with ChangeNotifier {
@@ -8,13 +9,14 @@ class SettingsProvider with ChangeNotifier {
   static const String _keyHaptics = 'haptics_enabled';
   static const String _keyAccentColor = 'accent_color';
 
-  bool _isDarkMode = true;
+  ThemeMode _themeMode = ThemeMode.dark;
   bool _reducedMotion = false;
   bool _largeTapTargets = false;
   bool _hapticsEnabled = true;
   int _accentColorIndex = 0; // Default to first color (Yellow/Gold)
 
-  bool get isDarkMode => _isDarkMode;
+  ThemeMode get themeMode => _themeMode;
+  bool get isDarkMode => _themeMode == ThemeMode.dark;
   bool get reducedMotion => _reducedMotion;
   bool get largeTapTargets => _largeTapTargets;
   bool get hapticsEnabled => _hapticsEnabled;
@@ -27,7 +29,12 @@ class SettingsProvider with ChangeNotifier {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _isDarkMode = prefs.getBool(_keyTheme) ?? true;
+      final themeModeIndex = prefs.getInt(_keyTheme);
+      if (themeModeIndex != null) {
+        _themeMode = ThemeMode.values[themeModeIndex.clamp(0, ThemeMode.values.length - 1)];
+      } else {
+        _themeMode = ThemeMode.dark; // Default to dark
+      }
       _reducedMotion = prefs.getBool(_keyReducedMotion) ?? false;
       _largeTapTargets = prefs.getBool(_keyLargeTapTargets) ?? false;
       _hapticsEnabled = prefs.getBool(_keyHaptics) ?? true;
@@ -38,12 +45,12 @@ class SettingsProvider with ChangeNotifier {
     }
   }
 
-  Future<void> setThemeMode(bool isDark) async {
-    _isDarkMode = isDark;
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_keyTheme, isDark);
+      await prefs.setInt(_keyTheme, mode.index);
     } catch (e) {
       debugPrint('Error saving theme: $e');
     }

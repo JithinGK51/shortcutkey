@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import 'privacy_policy_screen.dart';
 import 'about_screen.dart';
 
@@ -28,12 +29,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildSection(
             'Appearance',
             [
-              SwitchListTile(
-                title: const Text('Dark Mode'),
-                value: settings.isDarkMode,
-                onChanged: (value) {
-                  settings.setThemeMode(value);
-                },
+              ListTile(
+                title: const Text('Theme Mode'),
+                subtitle: Text(_getThemeModeLabel(settings.themeMode)),
+                trailing: PopupMenuButton<ThemeMode>(
+                  icon: Icon(
+                    _getThemeModeIcon(settings.themeMode),
+                    color: context.accentColor,
+                  ),
+                  onSelected: (ThemeMode mode) {
+                    settings.setThemeMode(mode);
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem<ThemeMode>(
+                      value: ThemeMode.light,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.light_mode, size: 20),
+                          SizedBox(width: 12),
+                          Text('Light'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<ThemeMode>(
+                      value: ThemeMode.dark,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.dark_mode, size: 20),
+                          SizedBox(width: 12),
+                          Text('Dark'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<ThemeMode>(
+                      value: ThemeMode.system,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.brightness_auto, size: 20),
+                          SizedBox(width: 12),
+                          Text('System'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               ListTile(
                 title: const Text('Accent Color'),
@@ -303,6 +342,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  String _getThemeModeLabel(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'Light Mode';
+      case ThemeMode.dark:
+        return 'Dark Mode';
+      case ThemeMode.system:
+        return 'Follow System';
+    }
+  }
+
+  IconData _getThemeModeIcon(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return Icons.light_mode;
+      case ThemeMode.dark:
+        return Icons.dark_mode;
+      case ThemeMode.system:
+        return Icons.brightness_auto;
+    }
   }
 }
 
