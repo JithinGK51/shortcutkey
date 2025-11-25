@@ -17,6 +17,6 @@ class AppConstants {
 
   // Export/Import
   static const List<String> supportedExportFormats = ['JSON', 'CSV', 'IFC'];
-  static const List<String> supportedImportFormats = ['json', 'csv', 'ifczip'];
+  static const List<String> supportedImportFormats = ['json', 'csv', 'zip', 'ifczip'];
 }
 

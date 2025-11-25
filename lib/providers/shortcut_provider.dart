@@ -11,19 +11,36 @@ class ShortcutProvider with ChangeNotifier {
   List<ShortcutKey> _filteredShortcuts = [];
   bool _isLoading = false;
   String _searchQuery = '';
+  String? _lastError;
+  bool _hasError = false;
 
   List<ShortcutKey> get shortcuts => _filteredShortcuts;
+  List<ShortcutKey> get allShortcuts => _shortcuts; // Get all shortcuts (not filtered)
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
+  String? get lastError => _lastError;
+  bool get hasError => _hasError;
 
-  Future<void> loadShortcuts({bool favoritesOnly = false}) async {
+  void _clearError() {
+    _lastError = null;
+    _hasError = false;
+    notifyListeners();
+  }
+
+  Future<void> loadShortcuts({bool favoritesOnly = false, bool retry = false}) async {
+    if (!retry) {
+      _clearError();
+    }
     _isLoading = true;
     notifyListeners();
 
     try {
       _shortcuts = await _db.getAllShortcuts(favoritesOnly: favoritesOnly);
       _applyFilter();
+      _clearError();
     } catch (e) {
+      _lastError = 'Failed to load shortcuts. Please check your connection and try again.';
+      _hasError = true;
       debugPrint('Error loading shortcuts: $e');
     } finally {
       _isLoading = false;
@@ -31,21 +48,26 @@ class ShortcutProvider with ChangeNotifier {
     }
   }
 
-  Future<void> searchShortcuts(String query) async {
+  Future<void> searchShortcuts(String query, {bool retry = false}) async {
+    if (!retry) {
+      _clearError();
+    }
     _searchQuery = query;
     if (query.isEmpty) {
       _filteredShortcuts = _shortcuts;
-    } else {
-      _isLoading = true;
       notifyListeners();
-      try {
-        _filteredShortcuts = await _db.searchShortcuts(query);
-      } catch (e) {
-        debugPrint('Error searching shortcuts: $e');
-        _filteredShortcuts = [];
-      } finally {
-        _isLoading = false;
-      }
+      return;
+    }
+    
+    // Optimize: Don't set loading for fast searches, only notify when done
+    try {
+      _filteredShortcuts = await _db.searchShortcuts(query);
+      _clearError();
+    } catch (e) {
+      _lastError = 'Search failed. Please try again.';
+      _hasError = true;
+      debugPrint('Error searching shortcuts: $e');
+      _filteredShortcuts = [];
     }
     notifyListeners();
   }
@@ -59,29 +81,36 @@ class ShortcutProvider with ChangeNotifier {
   }
 
   Future<String> addShortcut(ShortcutKey shortcut) async {
+    _clearError();
     try {
       final id = await _db.insertShortcut(shortcut);
       await _storage.saveDescriptionChunks(shortcut.id, shortcut.descriptionChunks);
       await loadShortcuts();
       return id;
     } catch (e) {
+      _lastError = 'Failed to save shortcut. Please check your input and try again.';
+      _hasError = true;
       debugPrint('Error adding shortcut: $e');
       rethrow;
     }
   }
 
   Future<void> updateShortcut(ShortcutKey shortcut) async {
+    _clearError();
     try {
       await _db.updateShortcut(shortcut);
       await _storage.saveDescriptionChunks(shortcut.id, shortcut.descriptionChunks);
       await loadShortcuts();
     } catch (e) {
+      _lastError = 'Failed to update shortcut. Please try again.';
+      _hasError = true;
       debugPrint('Error updating shortcut: $e');
       rethrow;
     }
   }
 
   Future<void> deleteShortcut(String id) async {
+    _clearError();
     try {
       final shortcut = await _db.getShortcut(id);
       if (shortcut != null) {
@@ -96,6 +125,8 @@ class ShortcutProvider with ChangeNotifier {
       await _db.deleteShortcut(id);
       await loadShortcuts();
     } catch (e) {
+      _lastError = 'Failed to delete shortcut. Please try again.';
+      _hasError = true;
       debugPrint('Error deleting shortcut: $e');
       rethrow;
     }
@@ -119,6 +150,24 @@ class ShortcutProvider with ChangeNotifier {
     } catch (e) {
       debugPrint('Error getting shortcut: $e');
       return null;
+    }
+  }
+
+  Future<bool> shortcutKeyExists(String shortcutKey, {String? excludeId}) async {
+    try {
+      return await _db.shortcutKeyExists(shortcutKey, excludeId: excludeId);
+    } catch (e) {
+      debugPrint('Error checking shortcut key existence: $e');
+      return false;
+    }
+  }
+
+  Future<bool> titleExists(String title, {String? excludeId}) async {
+    try {
+      return await _db.titleExists(title, excludeId: excludeId);
+    } catch (e) {
+      debugPrint('Error checking title existence: $e');
+      return false;
     }
   }
 }
