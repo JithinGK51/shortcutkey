@@ -111,40 +111,76 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
                       favoritesOnly: widget.favoritesOnly,
                     );
               },
-              child: provider.isLoading && shortcutsToDisplay.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : shortcutsToDisplay.isEmpty
-                      ? SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          child: SizedBox(
-                            height: MediaQuery.of(context).size.height * 0.7,
-                            child: Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.keyboard,
-                                    size: 64,
-                                    color: Colors.grey[400],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    widget.favoritesOnly
-                                        ? 'No favorite shortcuts found'
-                                        : 'No shortcuts found',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.grey[600],
-                                    ),
-                                  ),
-                                ],
-                              ),
+              child: provider.hasError && provider.lastError != null && shortcutsToDisplay.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 64,
+                              color: Colors.grey[400],
                             ),
-                          ),
-                        )
-                      : _isGridView
-                          ? _buildGridView(shortcutsToDisplay)
-                          : _buildListView(shortcutsToDisplay),
+                            const SizedBox(height: 16),
+                            Text(
+                              provider.lastError!,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.grey[600],
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 24),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                context.read<ShortcutProvider>().loadShortcuts(
+                                      favoritesOnly: widget.favoritesOnly,
+                                      retry: true,
+                                    );
+                              },
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : provider.isLoading && shortcutsToDisplay.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : shortcutsToDisplay.isEmpty
+                          ? SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              child: SizedBox(
+                                height: MediaQuery.of(context).size.height * 0.7,
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.keyboard,
+                                        size: 64,
+                                        color: Colors.grey[400],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        widget.favoritesOnly
+                                            ? 'No favorite shortcuts found'
+                                            : 'No shortcuts found',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: Colors.grey[600],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : _isGridView
+                              ? _buildGridView(shortcutsToDisplay)
+                              : _buildListView(shortcutsToDisplay),
             ),
           ),
         ],

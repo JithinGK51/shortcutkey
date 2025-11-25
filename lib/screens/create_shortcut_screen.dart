@@ -169,7 +169,22 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
+          SnackBar(
+            content: Text(
+              widget.existingShortcut != null
+                  ? 'Failed to update shortcut. Please try again.'
+                  : 'Failed to save shortcut. Please check your input and try again.',
+            ),
+            backgroundColor: Colors.red,
+            action: SnackBarAction(
+              label: 'Retry',
+              textColor: Colors.white,
+              onPressed: () {
+                _saveShortcut();
+              },
+            ),
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     } finally {

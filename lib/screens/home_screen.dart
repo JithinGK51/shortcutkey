@@ -118,6 +118,24 @@ class _HomeScreenState extends State<HomeScreen> {
         ));
       });
 
+      // Show error message if search failed
+      if (provider.hasError && provider.lastError != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(provider.lastError!),
+            backgroundColor: Colors.red,
+            action: SnackBarAction(
+              label: 'Retry',
+              textColor: Colors.white,
+              onPressed: () {
+                _handleSearch(trimmedQuery);
+              },
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+
       // Scroll to show the new messages immediately (faster)
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -202,6 +220,50 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildContent(ShortcutProvider provider) {
+    // Show error with retry button
+    if (provider.hasError && provider.lastError != null && _chatMessages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.error_outline,
+                size: 64,
+                color: Colors.white.withOpacity(0.7),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                provider.lastError!,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.9),
+                  fontSize: 16,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () {
+                  provider.loadShortcuts(retry: true);
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppTheme.primaryColor,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (provider.isLoading && _chatMessages.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
