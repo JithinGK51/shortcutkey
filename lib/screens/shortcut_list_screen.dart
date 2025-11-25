@@ -5,6 +5,7 @@ import 'dart:io';
 import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
+import '../utils/toast_service.dart';
 import '../widgets/shortcut_card.dart';
 import 'create_shortcut_screen.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
@@ -26,11 +27,26 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
   @override
   void initState() {
     super.initState();
+    _loadShortcuts();
+  }
+
+  void _loadShortcuts() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Clear any search query to ensure all shortcuts are shown
+      context.read<ShortcutProvider>().searchShortcuts('');
       context.read<ShortcutProvider>().loadShortcuts(
             favoritesOnly: widget.favoritesOnly,
           );
     });
+  }
+
+  @override
+  void didUpdateWidget(ShortcutListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Reload if favoritesOnly changed
+    if (oldWidget.favoritesOnly != widget.favoritesOnly) {
+      _loadShortcuts();
+    }
   }
 
   List<ShortcutKey> _getSortedShortcuts(List<ShortcutKey> shortcuts) {
@@ -52,6 +68,11 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ShortcutProvider>();
+    
+    // Use allShortcuts to ensure ALL shortcuts are displayed, not filtered ones
+    final shortcutsToDisplay = widget.favoritesOnly
+        ? provider.allShortcuts.where((s) => s.favorite).toList()
+        : provider.allShortcuts;
 
     return Scaffold(
       appBar: AppBar(
@@ -83,13 +104,85 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
           ),
           // List/Grid View
           Expanded(
-            child: provider.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : provider.shortcuts.isEmpty
-                    ? const Center(child: Text('No shortcuts found'))
-                    : _isGridView
-                        ? _buildGridView(provider.shortcuts)
-                        : _buildListView(provider.shortcuts),
+            child: RefreshIndicator(
+              onRefresh: () async {
+                // Clear search and reload all shortcuts
+                context.read<ShortcutProvider>().searchShortcuts('');
+                await context.read<ShortcutProvider>().loadShortcuts(
+                      favoritesOnly: widget.favoritesOnly,
+                    );
+              },
+              child: provider.hasError && provider.lastError != null && shortcutsToDisplay.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 64,
+                              color: Colors.grey[400],
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              provider.lastError!,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.grey[600],
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 24),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                context.read<ShortcutProvider>().loadShortcuts(
+                                      favoritesOnly: widget.favoritesOnly,
+                                      retry: true,
+                                    );
+                              },
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : provider.isLoading && shortcutsToDisplay.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : shortcutsToDisplay.isEmpty
+                          ? SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              child: SizedBox(
+                                height: MediaQuery.of(context).size.height * 0.7,
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.keyboard,
+                                        size: 64,
+                                        color: Colors.grey[400],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        widget.favoritesOnly
+                                            ? 'No favorite shortcuts found'
+                                            : 'No shortcuts found',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: Colors.grey[600],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : _isGridView
+                              ? _buildGridView(shortcutsToDisplay)
+                              : _buildListView(shortcutsToDisplay),
+            ),
           ),
         ],
       ),
@@ -255,8 +348,10 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
             onPressed: () {
               context.read<ShortcutProvider>().deleteShortcut(shortcut.id);
               Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Shortcut deleted')),
+              ToastService.showSuccess(
+                context,
+                message: 'Shortcut deleted',
+                duration: const Duration(milliseconds: 300),
               );
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
