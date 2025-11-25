@@ -8,6 +8,7 @@ import '../providers/shortcut_provider.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/theme_utils.dart';
+import '../utils/toast_service.dart';
 import '../widgets/animated_app_bar.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -95,12 +96,10 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
 
       if (shortcutKeyExists) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('A shortcut with this key already exists. Please use a different shortcut key.'),
-              backgroundColor: Colors.red,
-              duration: Duration(milliseconds: 100),
-            ),
+          ToastService.showError(
+            context,
+            message: 'A shortcut with this key already exists. Please use a different shortcut key.',
+            duration: const Duration(milliseconds: 300),
           );
         }
         setState(() => _isLoading = false);
@@ -109,12 +108,10 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
 
       if (titleExists) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('A shortcut with this title already exists. Please use a different title.'),
-              backgroundColor: Colors.red,
-              duration: Duration(milliseconds: 100),
-            ),
+          ToastService.showError(
+            context,
+            message: 'A shortcut with this title already exists. Please use a different title.',
+            duration: const Duration(milliseconds: 300),
           );
         }
         setState(() => _isLoading = false);
@@ -154,40 +151,25 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
       if (mounted) {
         await Haptics.vibrate(HapticsType.light);
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.existingShortcut != null
-                ? 'Shortcut updated'
-                : 'Shortcut created'),
-            duration: const Duration(milliseconds: 100),
-            action: SnackBarAction(
-              label: 'Undo',
-              onPressed: () {
-                // Implement undo
-              },
-            ),
-          ),
+        ToastService.showSuccess(
+          context,
+          message: widget.existingShortcut != null
+              ? 'Shortcut updated'
+              : 'Shortcut created',
+          duration: const Duration(milliseconds: 300),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.existingShortcut != null
-                  ? 'Failed to update shortcut. Please try again.'
-                  : 'Failed to save shortcut. Please check your input and try again.',
-            ),
-            backgroundColor: Colors.red,
-            duration: const Duration(milliseconds: 100),
-            action: SnackBarAction(
-              label: 'Retry',
-              textColor: Colors.white,
-              onPressed: () {
-                _saveShortcut();
-              },
-            ),
-          ),
+        ToastService.showError(
+          context,
+          message: widget.existingShortcut != null
+              ? 'Failed to update shortcut. Please try again.'
+              : 'Failed to save shortcut. Please check your input and try again.',
+          duration: const Duration(milliseconds: 300),
+          onTap: () {
+            _saveShortcut();
+          },
         );
       }
     } finally {

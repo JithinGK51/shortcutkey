@@ -6,6 +6,7 @@ import 'dart:io';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/theme_utils.dart';
+import '../utils/toast_service.dart';
 import '../services/storage_service.dart';
 import 'privacy_policy_screen.dart';
 import 'about_screen.dart';
@@ -240,11 +241,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Cloud Sync feature coming soon!'),
-                      duration: Duration(milliseconds: 100),
-                    ),
+                  ToastService.showInfo(
+                    context,
+                    message: 'Cloud Sync feature coming soon!',
+                    duration: const Duration(milliseconds: 300),
                   );
                 },
               ),
@@ -364,12 +364,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () {
                     settings.setAccentColorIndex(index);
                     Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Accent color changed to ${colorOption.name}'),
-                        duration: const Duration(milliseconds: 100),
-                        backgroundColor: colorOption.color,
-                      ),
+                    ToastService.showSuccess(
+                      context,
+                      message: 'Accent color changed to ${colorOption.name}',
+                      duration: const Duration(milliseconds: 300),
                     );
                   },
                   borderRadius: BorderRadius.circular(12),
@@ -565,26 +563,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final directory = Directory(storagePath);
                 if (await directory.exists()) {
                   // On mobile, we can't directly open file manager, but we can show the path
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Storage path: $storagePath'),
-                      duration: const Duration(milliseconds: 100),
-                      action: SnackBarAction(
-                        label: 'Copy',
-                        onPressed: () {
-                          // Copy to clipboard would require clipboard package
-                        },
-                      ),
-                    ),
+                  ToastService.showInfo(
+                    context,
+                    message: 'Storage path: $storagePath',
+                    duration: const Duration(milliseconds: 300),
                   );
                 }
               } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error: $e'),
-                    backgroundColor: Colors.red,
-                    duration: const Duration(milliseconds: 100),
-                  ),
+                ToastService.showError(
+                  context,
+                  message: 'Error: $e',
+                  duration: const Duration(milliseconds: 300),
                 );
               }
               Navigator.pop(context);

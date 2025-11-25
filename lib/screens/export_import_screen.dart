@@ -13,6 +13,7 @@ import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
 import '../utils/theme_utils.dart';
+import '../utils/toast_service.dart';
 import '../services/export_service.dart';
 import '../services/ads_service.dart';
 import '../services/banner_ads_service.dart';
@@ -133,12 +134,10 @@ class _ExportImportScreenState extends State<ExportImportScreen>
       onRewarded: () {
         // Ad reward earned, proceed with export
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Thank you for watching the ad!'),
-              duration: Duration(milliseconds: 100),
-              backgroundColor: Colors.green,
-            ),
+          ToastService.showSuccess(
+            context,
+            message: 'Thank you for watching the ad!',
+            duration: const Duration(milliseconds: 300),
           );
         }
         _performExport(format);
@@ -147,11 +146,10 @@ class _ExportImportScreenState extends State<ExportImportScreen>
         // If ad fails or not ready, proceed with export anyway
         debugPrint('Ad error: $error');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(error ?? 'Ad not available. Proceeding with export...'),
-              duration: const Duration(milliseconds: 100),
-            ),
+          ToastService.showInfo(
+            context,
+            message: error ?? 'Ad not available. Proceeding with export...',
+            duration: const Duration(milliseconds: 300),
           );
         }
         // Proceed with export even if ad fails
@@ -183,12 +181,11 @@ class _ExportImportScreenState extends State<ExportImportScreen>
 
       if (shortcuts.isEmpty) {
         if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No shortcuts to export'),
-            duration: Duration(milliseconds: 100),
-          ),
-        );
+          ToastService.showWarning(
+            context,
+            message: 'No shortcuts to export',
+            duration: const Duration(milliseconds: 300),
+          );
         }
         return;
       }
@@ -255,12 +252,10 @@ class _ExportImportScreenState extends State<ExportImportScreen>
       _adsService.loadRewardedAd();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export failed: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(milliseconds: 100),
-          ),
+        ToastService.showError(
+          context,
+          message: 'Export failed: $e',
+          duration: const Duration(milliseconds: 300),
         );
       }
     } finally {
@@ -643,54 +638,84 @@ class _ExportImportScreenState extends State<ExportImportScreen>
 
   Future<void> _downloadFile(File sourceFile, String fileName) async {
     try {
-      // Get documents directory to save file
-      final documentsDir = await getApplicationDocumentsDirectory();
-      final downloadsDir = Directory(path.join(documentsDir.path, 'Downloads'));
-      
-      // Create Downloads folder if it doesn't exist
-      if (!await downloadsDir.exists()) {
-        await downloadsDir.create(recursive: true);
+      Directory? downloadsDir;
+      String downloadPath;
+
+      // Try to get external storage directory (Android Downloads folder)
+      try {
+        if (Platform.isAndroid) {
+          // For Android, try to access the public Downloads directory
+          final externalDir = await getExternalStorageDirectory();
+          if (externalDir != null) {
+            // Navigate to Downloads folder from external storage
+            // Path: /storage/emulated/0/Download or /storage/emulated/0/Downloads
+            final parentDir = externalDir.parent.parent.parent;
+            final possiblePaths = [
+              path.join(parentDir.path, 'Download'),
+              path.join(parentDir.path, 'Downloads'),
+              path.join(externalDir.path, 'Download'),
+              path.join(externalDir.path, 'Downloads'),
+            ];
+
+            // Try each possible path
+            for (final possiblePath in possiblePaths) {
+              final dir = Directory(possiblePath);
+              if (await dir.exists()) {
+                downloadsDir = dir;
+                break;
+              }
+            }
+
+            // If Downloads folder doesn't exist, create it in external storage
+            if (downloadsDir == null) {
+              downloadsDir = Directory(path.join(externalDir.path, 'Download'));
+              await downloadsDir.create(recursive: true);
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('Error accessing external storage: $e');
+      }
+
+      // Fallback to app documents directory if external storage failed
+      if (downloadsDir == null) {
+        final documentsDir = await getApplicationDocumentsDirectory();
+        downloadsDir = Directory(path.join(documentsDir.path, 'Downloads'));
+        if (!await downloadsDir.exists()) {
+          await downloadsDir.create(recursive: true);
+        }
+      }
+
+      // Ensure we have a valid directory
+      if (downloadsDir == null) {
+        throw Exception('Unable to access Downloads directory');
       }
 
       // Copy file to downloads folder
-      final destFile = File(path.join(downloadsDir.path, fileName));
-      await sourceFile.copy(destFile.path);
+      downloadPath = path.join(downloadsDir.path, fileName);
+      final destFile = File(downloadPath);
+      
+      // If file exists, add timestamp to filename
+      if (await destFile.exists()) {
+        final nameWithoutExt = path.basenameWithoutExtension(fileName);
+        final ext = path.extension(fileName);
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        downloadPath = path.join(downloadsDir.path, '${nameWithoutExt}_$timestamp$ext');
+      }
+      
+      final finalDestFile = File(downloadPath);
+      await sourceFile.copy(finalDestFile.path);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.white),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'File saved to Downloads folder',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            duration: const Duration(milliseconds: 100),
-            action: SnackBarAction(
-              label: 'View',
-              textColor: Colors.white,
-              onPressed: () {
-                // Could open file manager if possible
-              },
-            ),
-          ),
-        );
+        // Show success dialog with full path
+        _showDownloadSuccessDialog(downloadPath, fileName);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Download failed: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(milliseconds: 100),
-          ),
+        ToastService.showError(
+          context,
+          message: 'Download failed: $e',
+          duration: const Duration(milliseconds: 300),
         );
       }
     }
@@ -706,31 +731,272 @@ class _ExportImportScreenState extends State<ExportImportScreen>
       );
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.share, color: Colors.white),
-                const SizedBox(width: 12),
-                const Text('File shared successfully!'),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            duration: const Duration(milliseconds: 100),
-          ),
+        ToastService.showSuccess(
+          context,
+          message: 'File shared successfully!',
+          duration: const Duration(milliseconds: 300),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Share failed: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(milliseconds: 100),
-          ),
+        ToastService.showError(
+          context,
+          message: 'Share failed: $e',
+          duration: const Duration(milliseconds: 300),
         );
       }
     }
+  }
+
+  Future<void> _showDownloadSuccessDialog(String downloadPath, String fileName) async {
+    final accentColor = context.accentColor;
+    final fileSize = await File(downloadPath).length();
+    final fileSizeText = _formatFileSize(fileSize);
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withOpacity(0.7),
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(20),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppTheme.darkBackground,
+                AppTheme.darkBackground.withOpacity(0.95),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: accentColor.withOpacity(0.3),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accentColor.withOpacity(0.3),
+                blurRadius: 30,
+                spreadRadius: 5,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Success Icon
+              Container(
+                margin: const EdgeInsets.only(top: 32, bottom: 8),
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.green,
+                        Colors.green.withOpacity(0.8),
+                      ],
+                    ),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.green.withOpacity(0.5),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.download_done,
+                    color: Colors.white,
+                    size: 50,
+                  ),
+                )
+                    .animate()
+                    .scale(
+                      begin: const Offset(0.0, 0.0),
+                      end: const Offset(1.0, 1.0),
+                      duration: 500.ms,
+                      curve: Curves.elasticOut,
+                    )
+                    .fadeIn(duration: 400.ms),
+              ),
+              
+              // Title
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Download Successful!',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
+                      textAlign: TextAlign.center,
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, delay: 200.ms)
+                        .slideY(begin: -0.2, end: 0),
+                    const SizedBox(height: 12),
+                    Text(
+                      'File saved to Downloads folder',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.8),
+                        fontSize: 15,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, delay: 300.ms)
+                        .slideY(begin: 0.2, end: 0),
+                  ],
+                ),
+              ),
+
+              // File Info Card
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: accentColor.withOpacity(0.2),
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                accentColor.withOpacity(0.3),
+                                accentColor.withOpacity(0.15),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.insert_drive_file,
+                            color: accentColor,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                fileName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                fileSizeText,
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.6),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.folder,
+                                color: accentColor,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Location:',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          SelectableText(
+                            downloadPath,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+                  .animate()
+                  .fadeIn(duration: 400.ms, delay: 400.ms)
+                  .slideX(begin: -0.2, end: 0),
+
+              const SizedBox(height: 8),
+
+              // Close Button
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: _buildModernActionButton(
+                  context,
+                  'Close',
+                  Icons.check,
+                  accentColor,
+                  Colors.green,
+                  () {
+                    Navigator.pop(context);
+                  },
+                )
+                    .animate()
+                    .fadeIn(duration: 400.ms, delay: 500.ms)
+                    .slideY(begin: 0.3, end: 0),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _importShortcuts() async {
@@ -765,11 +1031,10 @@ class _ExportImportScreenState extends State<ExportImportScreen>
         } else if (extension == '.csv') {
           // CSV import can be implemented if needed
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('CSV import not yet supported'),
-                duration: Duration(milliseconds: 100),
-              ),
+            ToastService.showWarning(
+              context,
+              message: 'CSV import not yet supported',
+              duration: const Duration(milliseconds: 300),
             );
           }
           return;
@@ -787,23 +1052,19 @@ class _ExportImportScreenState extends State<ExportImportScreen>
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Successfully imported ${shortcutsToImport.length} shortcut(s)'),
-              backgroundColor: Colors.green,
-              duration: const Duration(milliseconds: 100),
-            ),
+          ToastService.showSuccess(
+            context,
+            message: 'Successfully imported ${shortcutsToImport.length} shortcut(s)',
+            duration: const Duration(milliseconds: 300),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Import failed: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(milliseconds: 100),
-          ),
+        ToastService.showError(
+          context,
+          message: 'Import failed: $e',
+          duration: const Duration(milliseconds: 300),
         );
       }
     } finally {

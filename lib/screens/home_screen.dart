@@ -7,6 +7,7 @@ import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
 import '../utils/theme_utils.dart';
+import '../utils/toast_service.dart';
 import '../widgets/shortcut_card.dart';
 import '../widgets/animated_app_bar.dart';
 import 'create_shortcut_screen.dart';
@@ -120,19 +121,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
       // Show error message if search failed
       if (provider.hasError && provider.lastError != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(provider.lastError!),
-            backgroundColor: Colors.red,
-            action: SnackBarAction(
-              label: 'Retry',
-              textColor: Colors.white,
-              onPressed: () {
-                _handleSearch(trimmedQuery);
-              },
-            ),
-            duration: const Duration(milliseconds: 100),
-          ),
+        ToastService.showError(
+          context,
+          message: provider.lastError!,
+          duration: const Duration(milliseconds: 300),
+          onTap: () {
+            _handleSearch(trimmedQuery);
+          },
         );
       }
 

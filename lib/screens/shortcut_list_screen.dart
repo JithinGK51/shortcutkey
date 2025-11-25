@@ -5,6 +5,7 @@ import 'dart:io';
 import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
+import '../utils/toast_service.dart';
 import '../widgets/shortcut_card.dart';
 import 'create_shortcut_screen.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
@@ -347,11 +348,10 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
             onPressed: () {
               context.read<ShortcutProvider>().deleteShortcut(shortcut.id);
               Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Shortcut deleted'),
-                  duration: Duration(milliseconds: 100),
-                ),
+              ToastService.showSuccess(
+                context,
+                message: 'Shortcut deleted',
+                duration: const Duration(milliseconds: 300),
               );
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
