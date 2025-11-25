@@ -99,6 +99,7 @@ class AboutScreen extends StatelessWidget {
           Container(
             width: 120,
             height: 120,
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
@@ -119,10 +120,12 @@ class AboutScreen extends StatelessWidget {
                 ),
               ],
             ),
-            child: Icon(
-              Icons.keyboard,
-              size: 60,
-              color: accentColor,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(60),
+              child: Image.asset(
+                'assets/icons/icon1.png',
+                fit: BoxFit.cover,
+              ),
             ),
           )
               .animate(onPlay: (controller) => controller.repeat())
