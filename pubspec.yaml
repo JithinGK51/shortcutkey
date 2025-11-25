@@ -1,5 +1,5 @@
-name: personal_assist
-description: "Professional keyboard shortcuts manager with rich cards, animations, and advanced features"
+name: keymaster
+description: "KeyMaster - Professional keyboard shortcuts manager with rich cards, animations, and advanced features"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -46,6 +46,12 @@ dependencies:
   url_launcher: ^6.2.5
   haptic_feedback: ^0.6.0
   flutter_animate: ^4.5.0
+  awesome_dialog: ^3.3.0
+  convex_bottom_bar: ^3.2.0
+  
+  # Connectivity & Ads
+  connectivity_plus: ^6.0.5
+  google_mobile_ads: ^5.1.0
   
   # Rich Text
   flutter_quill: ^10.4.0
@@ -59,6 +65,14 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  sqflite_common_ffi: ^2.3.0
+  path_provider_platform_interface: ^2.1.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_icons:
+  android: true
+  ios: false
+  image_path: assets/icons/icon.jpg
 
 flutter:
   uses-material-design: true
