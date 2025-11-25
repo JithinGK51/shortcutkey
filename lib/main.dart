@@ -34,7 +34,7 @@ class MyApp extends StatelessWidget {
         builder: (context, settings, _) {
           final accentColor = AppTheme.getAccentColor(settings.accentColorIndex);
           return MaterialApp(
-            title: 'Keyboard Shortcuts Manager',
+            title: 'KeyMaster',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.getLightTheme(accentColor),
             darkTheme: AppTheme.getDarkTheme(accentColor),

@@ -133,7 +133,7 @@ class AboutScreen extends StatelessWidget {
               .scale(begin: const Offset(1.05, 1.05), end: const Offset(1.0, 1.0), duration: 1000.ms),
           const SizedBox(height: 20),
           const Text(
-            'Keyboard Shortcuts Manager',
+            'KeyMaster',
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.bold,
@@ -501,7 +501,7 @@ class AboutScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            _buildInfoRow('Package Name', 'com.shortcutmanager.app', accentColor),
+            _buildInfoRow('Package Name', 'com.keymaster.app', accentColor),
             _buildInfoRow('Version', '1.0.0', accentColor),
             _buildInfoRow('Build Number', '1', accentColor),
             _buildInfoRow('Platform', 'Android / iOS', accentColor),
@@ -564,7 +564,7 @@ class AboutScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '© 2025 Keyboard Shortcuts Manager\nAll rights reserved',
+              '© 2025 KeyMaster\nAll rights reserved',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,

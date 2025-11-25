@@ -99,6 +99,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
             const SnackBar(
               content: Text('A shortcut with this key already exists. Please use a different shortcut key.'),
               backgroundColor: Colors.red,
+              duration: Duration(milliseconds: 100),
             ),
           );
         }
@@ -112,6 +113,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
             const SnackBar(
               content: Text('A shortcut with this title already exists. Please use a different title.'),
               backgroundColor: Colors.red,
+              duration: Duration(milliseconds: 100),
             ),
           );
         }
@@ -157,6 +159,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
             content: Text(widget.existingShortcut != null
                 ? 'Shortcut updated'
                 : 'Shortcut created'),
+            duration: const Duration(milliseconds: 100),
             action: SnackBarAction(
               label: 'Undo',
               onPressed: () {
@@ -176,6 +179,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
                   : 'Failed to save shortcut. Please check your input and try again.',
             ),
             backgroundColor: Colors.red,
+            duration: const Duration(milliseconds: 100),
             action: SnackBarAction(
               label: 'Retry',
               textColor: Colors.white,
@@ -183,7 +187,6 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
                 _saveShortcut();
               },
             ),
-            duration: const Duration(seconds: 5),
           ),
         );
       }

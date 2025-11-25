@@ -12,6 +12,7 @@ import 'dart:convert';
 import '../providers/shortcut_provider.dart';
 import '../models/shortcut_key.dart';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import '../services/export_service.dart';
 import '../services/ads_service.dart';
 import '../services/banner_ads_service.dart';
@@ -31,12 +32,36 @@ class _ExportImportScreenState extends State<ExportImportScreen>
   bool _isExporting = false;
   bool _isImporting = false;
   double _progress = 0.0;
+  String _selectedExportFormat = 'JSON'; // Default format
+  File? _lastExportedFile; // Store last exported file
+  String? _lastExportedFormat; // Store last exported format
   final ExportService _exportService = ExportService();
   final AdsService _adsService = AdsService();
   final BannerAdsService _bannerAdsService = BannerAdsService();
   
   BannerAd? _topBannerAd;
   BannerAd? _bottomBannerAd;
+  
+  final List<Map<String, dynamic>> _exportFormats = [
+    {
+      'name': 'JSON',
+      'description': 'JSON file format (best for backup and restore)',
+      'icon': Icons.code,
+      'extension': '.json',
+    },
+    {
+      'name': 'CSV',
+      'description': 'CSV file format (spreadsheet compatible)',
+      'icon': Icons.table_chart,
+      'extension': '.csv',
+    },
+    {
+      'name': 'IFC',
+      'description': 'IFC.zip package (CSV + images + links + metadata)',
+      'icon': Icons.archive,
+      'extension': '.zip',
+    },
+  ];
 
   @override
   void initState() {
@@ -111,7 +136,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Thank you for watching the ad!'),
-              duration: Duration(seconds: 1),
+              duration: Duration(milliseconds: 100),
               backgroundColor: Colors.green,
             ),
           );
@@ -125,7 +150,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(error ?? 'Ad not available. Proceeding with export...'),
-              duration: const Duration(seconds: 2),
+              duration: const Duration(milliseconds: 100),
             ),
           );
         }
@@ -147,6 +172,8 @@ class _ExportImportScreenState extends State<ExportImportScreen>
     setState(() {
       _isExporting = true;
       _progress = 0.0;
+      _lastExportedFile = null; // Reset previous export
+      _lastExportedFormat = null;
     });
 
     try {
@@ -156,9 +183,12 @@ class _ExportImportScreenState extends State<ExportImportScreen>
 
       if (shortcuts.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('No shortcuts to export')),
-          );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No shortcuts to export'),
+            duration: Duration(milliseconds: 100),
+          ),
+        );
         }
         return;
       }
@@ -198,34 +228,28 @@ class _ExportImportScreenState extends State<ExportImportScreen>
       });
 
       if (exportFile != null && await exportFile.exists()) {
-        final xFile = XFile(exportFile.path);
-        // Use shareXFiles without await to avoid callback error
-        Share.shareXFiles([xFile], text: 'Shortcuts Export').then((_) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('$format export successful!'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          }
-        }).catchError((error) {
-          debugPrint('Share error: $error');
-          // Still show success message even if share dialog has issues
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('$format file created successfully!'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          }
+        // Store exported file for download/share options
+        final file = exportFile; // Store in non-nullable variable
+        _lastExportedFile = file;
+        _lastExportedFormat = format;
+        
+        setState(() {
+          _progress = 1.0;
+        });
+
+        // Show download/share options dialog
+        if (mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _showExportSuccessDialog(format, file);
+            }
+          });
+        }
+      } else {
+        setState(() {
+          _progress = 1.0;
         });
       }
-
-      setState(() {
-        _progress = 1.0;
-      });
 
       // Reload ad for next export
       _adsService.loadRewardedAd();
@@ -235,6 +259,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
           SnackBar(
             content: Text('Export failed: $e'),
             backgroundColor: Colors.red,
+            duration: const Duration(milliseconds: 100),
           ),
         );
       }
@@ -250,6 +275,462 @@ class _ExportImportScreenState extends State<ExportImportScreen>
 
   Future<void> _exportShortcuts(String format) async {
     await _showRewardedAdAndExport(format);
+  }
+
+  Future<void> _showExportSuccessDialog(String format, File exportFile) async {
+    final accentColor = context.accentColor;
+    final extension = _exportFormats.firstWhere((f) => f['name'] == format)['extension'] as String;
+    final fileName = 'shortcuts_export_${DateTime.now().millisecondsSinceEpoch}$extension';
+    final formatIcon = _exportFormats.firstWhere((f) => f['name'] == format)['icon'] as IconData;
+    final fileSize = await exportFile.length();
+    final fileSizeText = _formatFileSize(fileSize);
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withOpacity(0.7),
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(20),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppTheme.darkBackground,
+                AppTheme.darkBackground.withOpacity(0.95),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: accentColor.withOpacity(0.3),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accentColor.withOpacity(0.3),
+                blurRadius: 30,
+                spreadRadius: 5,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: Colors.black.withOpacity(0.5),
+                blurRadius: 40,
+                spreadRadius: 0,
+                offset: const Offset(0, 20),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Success Icon with Animation
+              Container(
+                margin: const EdgeInsets.only(top: 32, bottom: 8),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Pulsing background circle
+                    Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            accentColor.withOpacity(0.2),
+                            accentColor.withOpacity(0.05),
+                          ],
+                        ),
+                      ),
+                    )
+                        .animate(onPlay: (controller) => controller.repeat())
+                        .scale(
+                          begin: const Offset(1.0, 1.0),
+                          end: const Offset(1.3, 1.3),
+                          duration: 2000.ms,
+                          curve: Curves.easeInOut,
+                        )
+                        .then()
+                        .scale(
+                          begin: const Offset(1.3, 1.3),
+                          end: const Offset(1.0, 1.0),
+                          duration: 2000.ms,
+                          curve: Curves.easeInOut,
+                        ),
+                    // Main icon container
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            accentColor,
+                            accentColor.withOpacity(0.8),
+                          ],
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accentColor.withOpacity(0.5),
+                            blurRadius: 20,
+                            spreadRadius: 2,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.check_circle,
+                        color: Colors.white,
+                        size: 50,
+                      ),
+                    )
+                        .animate()
+                        .scale(
+                          begin: const Offset(0.0, 0.0),
+                          end: const Offset(1.0, 1.0),
+                          duration: 500.ms,
+                          curve: Curves.elasticOut,
+                        )
+                        .fadeIn(duration: 400.ms),
+                  ],
+                ),
+              ),
+              
+              // Title
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                child: Column(
+                  children: [
+                    Text(
+                      'Export Successful!',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
+                      textAlign: TextAlign.center,
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, delay: 200.ms)
+                        .slideY(begin: -0.2, end: 0),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Your shortcuts have been exported successfully',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.8),
+                        fontSize: 15,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, delay: 300.ms)
+                        .slideY(begin: 0.2, end: 0),
+                  ],
+                ),
+              ),
+
+              // File Info Card
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: accentColor.withOpacity(0.2),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            accentColor.withOpacity(0.3),
+                            accentColor.withOpacity(0.15),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(
+                        formatIcon,
+                        color: accentColor,
+                        size: 32,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            format,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$fileSizeText • ${path.basename(exportFile.path)}',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.6),
+                              fontSize: 13,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+                  .animate()
+                  .fadeIn(duration: 400.ms, delay: 400.ms)
+                  .slideX(begin: -0.2, end: 0),
+
+              const SizedBox(height: 8),
+
+              // Action Buttons
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    // Download Button
+                    _buildModernActionButton(
+                      context,
+                      'Download to Device',
+                      Icons.download_rounded,
+                      accentColor,
+                      Colors.blue,
+                      () async {
+                        Navigator.pop(context);
+                        await _downloadFile(exportFile, fileName);
+                      },
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, delay: 500.ms)
+                        .slideY(begin: 0.3, end: 0),
+                    const SizedBox(height: 12),
+                    // Share Button
+                    _buildModernActionButton(
+                      context,
+                      'Share File',
+                      Icons.share_rounded,
+                      accentColor,
+                      Colors.green,
+                      () async {
+                        Navigator.pop(context);
+                        await _shareFile(exportFile, format);
+                      },
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, delay: 600.ms)
+                        .slideY(begin: 0.3, end: 0),
+                    const SizedBox(height: 12),
+                    // Cancel Button
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+                        minimumSize: const Size(double.infinity, 50),
+                      ),
+                      child: Text(
+                        'Close',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.7),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    )
+                        .animate()
+                        .fadeIn(duration: 300.ms, delay: 700.ms),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        )
+            .animate()
+            .fadeIn(duration: 300.ms)
+            .scale(
+              begin: const Offset(0.8, 0.8),
+              end: const Offset(1.0, 1.0),
+              duration: 400.ms,
+              curve: Curves.easeOutBack,
+            ),
+      ),
+    );
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  }
+
+  Widget _buildModernActionButton(
+    BuildContext context,
+    String label,
+    IconData icon,
+    Color accentColor,
+    Color buttonColor,
+    VoidCallback onPressed,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            buttonColor,
+            buttonColor.withOpacity(0.8),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: buttonColor.withOpacity(0.4),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: Colors.white, size: 24),
+                const SizedBox(width: 12),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+
+  Future<void> _downloadFile(File sourceFile, String fileName) async {
+    try {
+      // Get documents directory to save file
+      final documentsDir = await getApplicationDocumentsDirectory();
+      final downloadsDir = Directory(path.join(documentsDir.path, 'Downloads'));
+      
+      // Create Downloads folder if it doesn't exist
+      if (!await downloadsDir.exists()) {
+        await downloadsDir.create(recursive: true);
+      }
+
+      // Copy file to downloads folder
+      final destFile = File(path.join(downloadsDir.path, fileName));
+      await sourceFile.copy(destFile.path);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'File saved to Downloads folder',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            duration: const Duration(milliseconds: 100),
+            action: SnackBarAction(
+              label: 'View',
+              textColor: Colors.white,
+              onPressed: () {
+                // Could open file manager if possible
+              },
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Download failed: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(milliseconds: 100),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _shareFile(File exportFile, String format) async {
+    try {
+      final xFile = XFile(exportFile.path);
+      await Share.shareXFiles(
+        [xFile],
+        text: 'Shortcuts Export ($format)',
+        subject: 'My Shortcuts Export',
+      );
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.share, color: Colors.white),
+                const SizedBox(width: 12),
+                const Text('File shared successfully!'),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            duration: const Duration(milliseconds: 100),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Share failed: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(milliseconds: 100),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _importShortcuts() async {
@@ -285,7 +766,10 @@ class _ExportImportScreenState extends State<ExportImportScreen>
           // CSV import can be implemented if needed
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('CSV import not yet supported')),
+              const SnackBar(
+                content: Text('CSV import not yet supported'),
+                duration: Duration(milliseconds: 100),
+              ),
             );
           }
           return;
@@ -307,6 +791,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
             SnackBar(
               content: Text('Successfully imported ${shortcutsToImport.length} shortcut(s)'),
               backgroundColor: Colors.green,
+              duration: const Duration(milliseconds: 100),
             ),
           );
         }
@@ -317,6 +802,7 @@ class _ExportImportScreenState extends State<ExportImportScreen>
           SnackBar(
             content: Text('Import failed: $e'),
             backgroundColor: Colors.red,
+            duration: const Duration(milliseconds: 100),
           ),
         );
       }
@@ -332,6 +818,8 @@ class _ExportImportScreenState extends State<ExportImportScreen>
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = context.accentColor;
+    
     return ConnectivityCheckWidget(
       onConnected: () {
         // Connection established - reload banner ads
@@ -344,210 +832,950 @@ class _ExportImportScreenState extends State<ExportImportScreen>
         debugPrint('Connection lost - banner ads may not load');
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Export / Import'),
-          bottom: TabBar(
-            controller: _tabController,
-            tabs: const [
-              Tab(text: 'Export'),
-              Tab(text: 'Import'),
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppTheme.darkBackground,
+                AppTheme.primaryColor.withOpacity(0.3),
+                AppTheme.darkBackground,
+              ],
+              stops: const [0.0, 0.5, 1.0],
+            ),
+          ),
+          child: Column(
+            children: [
+              // Top Banner Ad
+              Container(
+                alignment: Alignment.center,
+                width: double.infinity,
+                height: _topBannerAd != null 
+                    ? _topBannerAd!.size.height.toDouble() 
+                    : 50.0,
+                color: Colors.transparent,
+                child: _topBannerAd != null
+                    ? AdWidget(ad: _topBannerAd!)
+                    : const SizedBox.shrink(),
+              ),
+              // Custom AppBar
+              _buildModernAppBar(accentColor),
+              // Tab Content
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildExportTab(accentColor),
+                    _buildImportTab(accentColor),
+                  ],
+                ),
+              ),
+              // Bottom Banner Ad
+              Container(
+                alignment: Alignment.center,
+                width: double.infinity,
+                height: _bottomBannerAd != null 
+                    ? _bottomBannerAd!.size.height.toDouble() 
+                    : 50.0,
+                color: Colors.transparent,
+                child: _bottomBannerAd != null
+                    ? AdWidget(ad: _bottomBannerAd!)
+                    : const SizedBox.shrink(),
+              ),
             ],
           ),
-        ),
-        body: Column(
-          children: [
-            // Top Banner Ad - Always show container
-            Container(
-              alignment: Alignment.center,
-              width: double.infinity,
-              height: _topBannerAd != null 
-                  ? _topBannerAd!.size.height.toDouble() 
-                  : 50.0,
-              color: _topBannerAd != null ? Colors.grey[200] : Colors.transparent,
-              child: _topBannerAd != null
-                  ? AdWidget(ad: _topBannerAd!)
-                  : const SizedBox(
-                      height: 50,
-                      child: Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-            ),
-            // Tab Content
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildExportTab(),
-                  _buildImportTab(),
-                ],
-              ),
-            ),
-            // Bottom Banner Ad - Always show container
-            Container(
-              alignment: Alignment.center,
-              width: double.infinity,
-              height: _bottomBannerAd != null 
-                  ? _bottomBannerAd!.size.height.toDouble() 
-                  : 50.0,
-              color: _bottomBannerAd != null ? Colors.grey[200] : Colors.transparent,
-              child: _bottomBannerAd != null
-                  ? AdWidget(ad: _bottomBannerAd!)
-                  : const SizedBox(
-                      height: 50,
-                      child: Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-            ),
-          ],
         ),
       ),
     );
   }
 
-  Widget _buildExportTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          color: AppTheme.primaryColor.withOpacity(0.1),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, color: AppTheme.primaryColor),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Watch a reward ad to export your shortcuts',
-                    style: TextStyle(
-                      color: AppTheme.primaryColor,
-                      fontWeight: FontWeight.w500,
+  Widget _buildModernAppBar(Color accentColor) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppTheme.primaryColor,
+            AppTheme.primaryColor.withOpacity(0.8),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withOpacity(0.3),
+            blurRadius: 15,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'Export / Import',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: accentColor.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.swap_horiz,
+                      color: accentColor,
+                      size: 24,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                indicator: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(
+                    colors: [
+                      accentColor,
+                      accentColor.withOpacity(0.8),
+                    ],
+                  ),
+                ),
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white70,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+                tabs: const [
+                  Tab(
+                    icon: Icon(Icons.upload),
+                    text: 'Export',
+                  ),
+                  Tab(
+                    icon: Icon(Icons.download),
+                    text: 'Import',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    )
+        .animate()
+        .fadeIn(duration: 400.ms)
+        .slideY(begin: -0.3, end: 0);
+  }
+
+  Widget _buildExportTab(Color accentColor) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        // Info Banner
+        _buildInfoBanner(accentColor)
+            .animate()
+            .fadeIn(duration: 500.ms)
+            .slideY(begin: -0.2, end: 0),
+        const SizedBox(height: 32),
+        // Format Selection Header
+        _buildSectionHeader('Choose Download Format', Icons.file_download, accentColor)
+            .animate()
+            .fadeIn(duration: 400.ms, delay: 100.ms)
+            .slideX(begin: -0.2, end: 0),
+        const SizedBox(height: 20),
+        // Format Cards Grid
+        ..._exportFormats.asMap().entries.map((entry) {
+          final index = entry.key;
+          final format = entry.value;
+          return _buildFormatCard(format, accentColor, index)
+              .animate()
+              .fadeIn(duration: 400.ms, delay: (200 + index * 100).ms)
+              .slideX(begin: -0.2, end: 0);
+        }).toList(),
+        const SizedBox(height: 24),
+        // Export Button
+        _buildExportButton(accentColor)
+            .animate()
+            .fadeIn(duration: 500.ms, delay: 500.ms)
+            .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.0, 1.0)),
+        // Quick Actions (if file was exported)
+        if (_lastExportedFile != null && !_isExporting) ...[
+          const SizedBox(height: 24),
+          _buildQuickActions(accentColor)
+              .animate()
+              .fadeIn(duration: 400.ms, delay: 600.ms)
+              .slideY(begin: 0.2, end: 0),
+        ],
+        if (_isExporting) ...[
+          const SizedBox(height: 32),
+          _buildProgressIndicator(accentColor),
+        ],
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _buildInfoBanner(Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accentColor.withOpacity(0.2),
+            accentColor.withOpacity(0.1),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accentColor.withOpacity(0.3),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withOpacity(0.2),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: accentColor.withOpacity(0.2),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.info_outline,
+              color: accentColor,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Export Your Shortcuts',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Watch a reward ad to export your shortcuts',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 13,
                   ),
                 ),
               ],
             ),
           ),
-        )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, IconData icon, Color accentColor) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                accentColor,
+                accentColor.withOpacity(0.7),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: accentColor.withOpacity(0.3),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Icon(icon, color: Colors.white, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormatCard(Map<String, dynamic> format, Color accentColor, int index) {
+    final isSelected = format['name'] == _selectedExportFormat;
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        gradient: isSelected
+            ? LinearGradient(
+                colors: [
+                  accentColor.withOpacity(0.3),
+                  accentColor.withOpacity(0.15),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isSelected ? null : Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isSelected
+              ? accentColor.withOpacity(0.6)
+              : Colors.white.withOpacity(0.1),
+          width: isSelected ? 2.5 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isSelected
+                ? accentColor.withOpacity(0.3)
+                : Colors.black.withOpacity(0.2),
+            blurRadius: isSelected ? 20 : 10,
+            offset: Offset(0, isSelected ? 8 : 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isExporting
+              ? null
+              : () {
+                  setState(() {
+                    _selectedExportFormat = format['name'] as String;
+                  });
+                },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        accentColor.withOpacity(0.3),
+                        accentColor.withOpacity(0.15),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: accentColor.withOpacity(0.4),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Icon(
+                    format['icon'] as IconData,
+                    color: accentColor,
+                    size: 32,
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            format['name'] as String,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: isSelected ? accentColor : Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (isSelected)
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: accentColor,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.check,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        format['description'] as String,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.white.withOpacity(0.7),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_forward_ios,
+                  color: isSelected ? accentColor : Colors.white.withOpacity(0.5),
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExportButton(Color accentColor) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accentColor,
+            accentColor.withOpacity(0.8),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withOpacity(0.4),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isExporting
+              ? null
+              : () {
+                  _exportShortcuts(_selectedExportFormat);
+                },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (!_isExporting) ...[
+                  const Icon(Icons.download, color: Colors.white, size: 28),
+                  const SizedBox(width: 12),
+                ],
+                Text(
+                  _isExporting
+                      ? 'Exporting...'
+                      : 'Export as ${_selectedExportFormat}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                if (_isExporting) ...[
+                  const SizedBox(width: 12),
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressIndicator(Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accentColor.withOpacity(0.3),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          SpinKitSpinningLines(
+            color: accentColor,
+            size: 60,
+          ),
+          const SizedBox(height: 24),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: _progress,
+              minHeight: 8,
+              backgroundColor: Colors.white.withOpacity(0.1),
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '${(_progress * 100).toInt()}%',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Exporting your shortcuts...',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.white.withOpacity(0.7),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+
+  Widget _buildImportTab(Color accentColor) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        // Header Section
+        _buildImportHeader(accentColor)
             .animate()
             .fadeIn(duration: 500.ms)
             .slideY(begin: -0.2, end: 0),
-        const SizedBox(height: 16),
-        const Text(
-          'Choose export format:',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 16),
-        _buildFormatOption('JSON', 'Export as JSON file', Icons.code),
-        _buildFormatOption('CSV', 'Export as CSV file (spreadsheet compatible)', Icons.table_chart),
-        _buildFormatOption('IFC', 'Export as IFC.zip package (CSV + images + links + metadata)', Icons.archive),
-        if (_isExporting) ...[
-          const SizedBox(height: 24),
-          const Center(
-            child: SpinKitSpinningLines(
-              color: AppTheme.primaryColor,
-              size: 50,
-            ),
-          ),
-          const SizedBox(height: 16),
-          LinearProgressIndicator(value: _progress),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              '${(_progress * 100).toInt()}%',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildImportTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'Import shortcuts from file:',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Supported formats: JSON, CSV, ZIP (IFC format)',
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.grey[600],
-          ),
-        ),
-        const SizedBox(height: 16),
-        ElevatedButton.icon(
-          onPressed: _isImporting ? null : _importShortcuts,
-          icon: const Icon(Icons.upload_file),
-          label: const Text('Select File'),
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.all(16),
-            backgroundColor: AppTheme.primaryColor,
-            foregroundColor: Colors.white,
-          ),
-        )
+        const SizedBox(height: 32),
+        // Supported Formats
+        _buildSectionHeader('Supported Formats', Icons.format_list_bulleted, accentColor)
             .animate()
-            .fadeIn(duration: 500.ms)
+            .fadeIn(duration: 400.ms, delay: 100.ms)
+            .slideX(begin: -0.2, end: 0),
+        const SizedBox(height: 20),
+        ..._buildFormatInfoCards(accentColor),
+        const SizedBox(height: 32),
+        // Import Button
+        _buildImportButton(accentColor)
+            .animate()
+            .fadeIn(duration: 500.ms, delay: 400.ms)
             .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.0, 1.0)),
         if (_isImporting) ...[
-          const SizedBox(height: 24),
-          const Center(
-            child: SpinKitSpinningLines(
-              color: AppTheme.primaryColor,
-              size: 50,
-            ),
-          ),
-          const SizedBox(height: 16),
-          LinearProgressIndicator(value: _progress),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              '${(_progress * 100).toInt()}%',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ),
+          const SizedBox(height: 32),
+          _buildImportProgressIndicator(accentColor),
         ],
+        const SizedBox(height: 20),
       ],
     );
   }
 
-  Widget _buildFormatOption(String format, String description, IconData icon) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
-          child: Icon(icon, color: AppTheme.primaryColor),
+  Widget _buildImportHeader(Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accentColor.withOpacity(0.2),
+            accentColor.withOpacity(0.1),
+          ],
         ),
-        title: Text(
-          format,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accentColor.withOpacity(0.3),
+          width: 1.5,
         ),
-        subtitle: Text(description),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: _isExporting
-            ? null
-            : () {
-                _exportShortcuts(format);
-              },
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withOpacity(0.2),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
-    )
-        .animate()
-        .fadeIn(duration: 300.ms)
-        .slideX(begin: -0.1, end: 0);
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: accentColor.withOpacity(0.2),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.upload_file,
+              color: accentColor,
+              size: 40,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Import Shortcuts',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Restore your shortcuts from a backup file',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.white.withOpacity(0.8),
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
   }
+
+  List<Widget> _buildFormatInfoCards(Color accentColor) {
+    final supportedFormats = [
+      {
+        'name': 'JSON',
+        'icon': Icons.code,
+        'description': 'JSON backup files',
+        'color': Colors.blue,
+      },
+      {
+        'name': 'CSV',
+        'icon': Icons.table_chart,
+        'description': 'CSV spreadsheet files',
+        'color': Colors.green,
+      },
+      {
+        'name': 'IFC/ZIP',
+        'icon': Icons.archive,
+        'description': 'Complete backup packages',
+        'color': Colors.orange,
+      },
+    ];
+
+    return supportedFormats.asMap().entries.map((entry) {
+      final index = entry.key;
+      final format = entry.value;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: (format['color'] as Color).withOpacity(0.3),
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: (format['color'] as Color).withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                format['icon'] as IconData,
+                color: format['color'] as Color,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    format['name'] as String,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    format['description'] as String,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white.withOpacity(0.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.check_circle,
+              color: (format['color'] as Color).withOpacity(0.6),
+            ),
+          ],
+        ),
+      )
+          .animate()
+          .fadeIn(duration: 400.ms, delay: (200 + index * 100).ms)
+          .slideX(begin: -0.2, end: 0);
+    }).toList();
+  }
+
+  Widget _buildImportButton(Color accentColor) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accentColor,
+            accentColor.withOpacity(0.8),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withOpacity(0.4),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isImporting ? null : _importShortcuts,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (!_isImporting) ...[
+                  const Icon(Icons.upload_file, color: Colors.white, size: 28),
+                  const SizedBox(width: 12),
+                ],
+                Text(
+                  _isImporting ? 'Importing...' : 'Select File to Import',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                if (_isImporting) ...[
+                  const SizedBox(width: 12),
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImportProgressIndicator(Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accentColor.withOpacity(0.3),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          SpinKitSpinningLines(
+            color: accentColor,
+            size: 60,
+          ),
+          const SizedBox(height: 24),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: _progress,
+              minHeight: 8,
+              backgroundColor: Colors.white.withOpacity(0.1),
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '${(_progress * 100).toInt()}%',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Importing your shortcuts...',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.white.withOpacity(0.7),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickActions(Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accentColor.withOpacity(0.15),
+            accentColor.withOpacity(0.05),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accentColor.withOpacity(0.3),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt, color: accentColor, size: 24),
+              const SizedBox(width: 8),
+              const Text(
+                'Quick Actions',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _buildQuickActionButton(
+                  'Download',
+                  Icons.download,
+                  accentColor,
+                  () => _downloadFile(
+                    _lastExportedFile!,
+                    'shortcuts_export_${DateTime.now().millisecondsSinceEpoch}${_exportFormats.firstWhere((f) => f['name'] == _lastExportedFormat)['extension']}',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildQuickActionButton(
+                  'Share',
+                  Icons.share,
+                  accentColor,
+                  () => _shareFile(_lastExportedFile!, _lastExportedFormat!),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickActionButton(
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onPressed,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            color.withOpacity(0.3),
+            color.withOpacity(0.15),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: color.withOpacity(0.4),
+          width: 1.5,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+            child: Column(
+              children: [
+                Icon(icon, color: color, size: 32),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
 }

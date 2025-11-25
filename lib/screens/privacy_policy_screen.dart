@@ -15,15 +15,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Privacy Policy'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.share),
-            onPressed: () {
-              // Share privacy policy
-            },
-            tooltip: 'Share',
-          ),
-        ],
       ),
       body: Container(
         decoration: BoxDecoration(
@@ -86,7 +77,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return [
       {
         'title': 'Introduction',
-        'content': 'This Privacy Policy describes how we collect, use, and protect your information when you use our Keyboard Shortcuts Manager application.',
+        'content': 'This Privacy Policy describes how we collect, use, and protect your information when you use our KeyMaster application.',
         'icon': Icons.info_outline,
       },
       {
@@ -151,8 +142,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
       {
         'title': 'Contact Us',
         'content': 'If you have any questions about this Privacy Policy, please contact us at:\n\n'
-            'Email: support@shortcutmanager.app\n'
-            'Website: www.shortcutmanager.app',
+            'Email: support@keymaster.app\n'
+            'Website: www.keymaster.app',
         'icon': Icons.contact_mail,
       },
     ];

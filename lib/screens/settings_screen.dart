@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
+import 'dart:io';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/theme_utils.dart';
+import '../services/storage_service.dart';
 import 'privacy_policy_screen.dart';
 import 'about_screen.dart';
 
@@ -104,10 +108,118 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildSection(
             'Storage',
             [
-              ListTile(
-                title: const Text('Storage Location'),
-                subtitle: const Text('Local'),
-                trailing: const Icon(Icons.chevron_right),
+              FutureBuilder<Directory>(
+                future: StorageService().appDir,
+                builder: (context, snapshot) {
+                  if (snapshot.hasData) {
+                    final storagePath = snapshot.data!.path;
+                    return ListTile(
+                      title: const Text('Storage Location'),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          Text(
+                            'Local Storage',
+                            style: TextStyle(
+                              color: context.accentColor,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            storagePath,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.folder_open),
+                            onPressed: () async {
+                              await _showStorageInfo(context, storagePath);
+                            },
+                            tooltip: 'View Storage Info',
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                      onTap: () async {
+                        await _showStorageInfo(context, storagePath);
+                      },
+                    );
+                  } else if (snapshot.hasError) {
+                    return ListTile(
+                      title: const Text('Storage Location'),
+                      subtitle: Text(
+                        'Error: ${snapshot.error}',
+                        style: TextStyle(color: Colors.red[600]),
+                      ),
+                    );
+                  } else {
+                    return const ListTile(
+                      title: Text('Storage Location'),
+                      subtitle: Text('Loading...'),
+                      trailing: CircularProgressIndicator(),
+                    );
+                  }
+                },
+              ),
+              FutureBuilder<Map<String, dynamic>>(
+                future: _getStorageStats(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasData) {
+                    final stats = snapshot.data!;
+                    return ListTile(
+                      title: const Text('Storage Usage'),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          Text(
+                            'Database: ${stats['dbSize']}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          Text(
+                            'Images: ${stats['imagesSize']}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          Text(
+                            'Total: ${stats['totalSize']}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: context.accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      trailing: Icon(
+                        Icons.storage,
+                        color: context.accentColor,
+                      ),
+                    );
+                  } else {
+                    return const ListTile(
+                      title: Text('Storage Usage'),
+                      subtitle: Text('Calculating...'),
+                      trailing: CircularProgressIndicator(),
+                    );
+                  }
+                },
               ),
               ListTile(
                 title: const Text('Cloud Sync'),
@@ -131,7 +243,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Cloud Sync feature coming soon!'),
-                      duration: Duration(seconds: 2),
+                      duration: Duration(milliseconds: 100),
                     ),
                   );
                 },
@@ -156,16 +268,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (value) {
                   settings.setLargeTapTargets(value);
                 },
-              ),
-            ],
-          ),
-          _buildSection(
-            'Backup',
-            [
-              ListTile(
-                title: const Text('Backup Schedule'),
-                subtitle: const Text('Weekly'),
-                trailing: const Icon(Icons.chevron_right),
               ),
             ],
           ),
@@ -265,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Accent color changed to ${colorOption.name}'),
-                        duration: const Duration(seconds: 1),
+                        duration: const Duration(milliseconds: 100),
                         backgroundColor: colorOption.color,
                       ),
                     );
@@ -357,6 +459,173 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case ThemeMode.system:
         return Icons.brightness_auto;
     }
+  }
+
+  Future<Map<String, dynamic>> _getStorageStats() async {
+    try {
+      final storageService = StorageService();
+      final appDir = await storageService.appDir;
+      final imagesDir = await storageService.imagesDir;
+      
+      // Get database size
+      final dbPath = await getDatabasesPath();
+      final dbFile = File('$dbPath/shortcuts.db');
+      int dbSize = 0;
+      if (await dbFile.exists()) {
+        dbSize = await dbFile.length();
+      }
+      
+      // Get images directory size
+      int imagesSize = 0;
+      if (await imagesDir.exists()) {
+        await for (var entity in imagesDir.list(recursive: true)) {
+          if (entity is File) {
+            imagesSize += await entity.length();
+          }
+        }
+      }
+      
+      // Get chunks directory size
+      int chunksSize = 0;
+      final chunksDir = await storageService.chunksDir;
+      if (await chunksDir.exists()) {
+        await for (var entity in chunksDir.list(recursive: true)) {
+          if (entity is File) {
+            chunksSize += await entity.length();
+          }
+        }
+      }
+      
+      final totalSize = dbSize + imagesSize + chunksSize;
+      
+      return {
+        'dbSize': _formatBytes(dbSize),
+        'imagesSize': _formatBytes(imagesSize),
+        'chunksSize': _formatBytes(chunksSize),
+        'totalSize': _formatBytes(totalSize),
+      };
+    } catch (e) {
+      return {
+        'dbSize': 'Error',
+        'imagesSize': 'Error',
+        'chunksSize': 'Error',
+        'totalSize': 'Error',
+      };
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  }
+
+  Future<void> _showStorageInfo(BuildContext context, String storagePath) async {
+    final stats = await _getStorageStats();
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.storage, color: context.accentColor),
+            const SizedBox(width: 8),
+            const Text('Storage Information'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildInfoRow('Storage Path', storagePath),
+              const Divider(),
+              _buildInfoRow('Database Size', stats['dbSize'] ?? 'N/A'),
+              _buildInfoRow('Images Size', stats['imagesSize'] ?? 'N/A'),
+              _buildInfoRow('Chunks Size', stats['chunksSize'] ?? 'N/A'),
+              const Divider(),
+              _buildInfoRow(
+                'Total Size',
+                stats['totalSize'] ?? 'N/A',
+                isBold: true,
+                accentColor: context.accentColor,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          TextButton.icon(
+            onPressed: () async {
+              try {
+                final directory = Directory(storagePath);
+                if (await directory.exists()) {
+                  // On mobile, we can't directly open file manager, but we can show the path
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Storage path: $storagePath'),
+                      duration: const Duration(milliseconds: 100),
+                      action: SnackBarAction(
+                        label: 'Copy',
+                        onPressed: () {
+                          // Copy to clipboard would require clipboard package
+                        },
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Error: $e'),
+                    backgroundColor: Colors.red,
+                    duration: const Duration(milliseconds: 100),
+                  ),
+                );
+              }
+              Navigator.pop(context);
+            },
+            icon: const Icon(Icons.folder_open),
+            label: const Text('View Path'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value, {bool isBold = false, Color? accentColor}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                color: Colors.grey[700],
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+                color: accentColor ?? Colors.black87,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

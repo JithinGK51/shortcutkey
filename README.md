@@ -1,4 +1,4 @@
-# Keyboard Shortcuts Manager
+# KeyMaster
 
 <div align="center">
 
@@ -7,7 +7,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Platform](https://img.shields.io/badge/Platform-Android-blue)
 
-**A professional, highly-interactive Flutter application for managing keyboard shortcuts with rich cards, beautiful animations, and advanced features.**
+**KeyMaster - A professional, highly-interactive Flutter application for managing keyboard shortcuts with rich cards, beautiful animations, and advanced features.**
 
 [Features](#-features) • [Screenshots](#-screenshots) • [Installation](#-installation) • [Usage](#-usage) • [Contributing](#-contributing)
 

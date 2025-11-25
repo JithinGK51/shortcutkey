@@ -348,7 +348,10 @@ class _ShortcutListScreenState extends State<ShortcutListScreen> {
               context.read<ShortcutProvider>().deleteShortcut(shortcut.id);
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Shortcut deleted')),
+                const SnackBar(
+                  content: Text('Shortcut deleted'),
+                  duration: Duration(milliseconds: 100),
+                ),
               );
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),

@@ -1,5 +1,5 @@
-name: personal_assist
-description: "Professional keyboard shortcuts manager with rich cards, animations, and advanced features"
+name: keymaster
+description: "KeyMaster - Professional keyboard shortcuts manager with rich cards, animations, and advanced features"
 publish_to: 'none'
 
 version: 1.0.0+1

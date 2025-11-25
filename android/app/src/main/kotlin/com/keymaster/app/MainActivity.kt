@@ -1,5 +1,6 @@
-package com.example.personal_assist
+package com.keymaster.app
 
 import io.flutter.embedding.android.FlutterActivity
 
 class MainActivity : FlutterActivity()
+

@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:personal_assist/main.dart';
-import 'package:personal_assist/providers/shortcut_provider.dart';
-import 'package:personal_assist/providers/settings_provider.dart';
-import 'package:personal_assist/screens/home_screen.dart';
+import 'package:keymaster/main.dart';
+import 'package:keymaster/providers/shortcut_provider.dart';
+import 'package:keymaster/providers/settings_provider.dart';
+import 'package:keymaster/screens/home_screen.dart';
 
 class MockPathProvider extends PathProviderPlatform {
   @override

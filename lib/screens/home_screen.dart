@@ -131,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _handleSearch(trimmedQuery);
               },
             ),
-            duration: const Duration(seconds: 4),
+            duration: const Duration(milliseconds: 100),
           ),
         );
       }
