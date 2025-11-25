@@ -123,7 +123,7 @@ class AboutScreen extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(60),
               child: Image.asset(
-                'assets/icons/icon1.png',
+                'assets/icons/icon.jpg',
                 fit: BoxFit.cover,
               ),
             ),

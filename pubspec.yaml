@@ -71,8 +71,8 @@ dev_dependencies:
 
 flutter_icons:
   android: true
-  ios: true
-  image_path: assets/icons/icon1.png
+  ios: false
+  image_path: assets/icons/icon.jpg
 
 flutter:
   uses-material-design: true
