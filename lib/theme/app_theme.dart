@@ -38,6 +38,21 @@ class AppTheme {
       color: Color(0xFF9C27B0),
       description: 'Elegant and premium',
     ),
+    AccentColorOption(
+      name: 'Black',
+      color: Color(0xFF000000),
+      description: 'Classic and bold',
+    ),
+    AccentColorOption(
+      name: 'White',
+      color: Color(0xFFFFFFFF),
+      description: 'Clean and minimal',
+    ),
+    AccentColorOption(
+      name: 'Dark Purple',
+      color: Color(0xFF6A1B9A),
+      description: 'Deep and mysterious',
+    ),
   ];
 
   static Color getAccentColor(int index) {

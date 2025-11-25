@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:personal_assist/main.dart';
 import 'package:personal_assist/providers/shortcut_provider.dart';
 import 'package:personal_assist/providers/settings_provider.dart';
@@ -8,7 +10,22 @@ import 'package:personal_assist/models/shortcut_key.dart';
 import 'package:personal_assist/services/database_service.dart';
 import 'package:personal_assist/services/storage_service.dart';
 
+class MockPathProvider extends PathProviderPlatform {
+  @override
+  Future<String?> getApplicationDocumentsPath() async {
+    return '/test/documents';
+  }
+}
+
 void main() {
+  // Initialize FFI for testing
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    PathProviderPlatform.instance = MockPathProvider();
+  });
+
   group('Integration Tests - Shortcut Flow', () {
     late DatabaseService databaseService;
     late StorageService storageService;
@@ -24,6 +41,8 @@ void main() {
         await db.delete('shortcuts');
         await db.delete('images');
         await db.delete('search_index');
+        // Wait for async operations to complete
+        await Future.delayed(const Duration(milliseconds: 100));
       } catch (e) {
         // Ignore cleanup errors
       }
@@ -44,7 +63,8 @@ void main() {
         ),
       );
 
-      await tester.pumpAndSettle();
+      await tester.pump(); // Don't use pumpAndSettle to avoid timeout
+      await tester.pump(const Duration(milliseconds: 500));
 
       // Step 1: Create a shortcut
       final newShortcut = ShortcutKey(
@@ -55,7 +75,8 @@ void main() {
       );
 
       await shortcutProvider.addShortcut(newShortcut);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Verify shortcut was created
       expect(shortcutProvider.allShortcuts.length, 1);
@@ -63,7 +84,8 @@ void main() {
 
       // Step 2: Search for the shortcut
       await shortcutProvider.searchShortcuts('Save');
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(shortcutProvider.shortcuts.length, 1);
       expect(shortcutProvider.shortcuts.first.title, 'Save File');
@@ -73,19 +95,22 @@ void main() {
         title: 'Save File Updated',
       );
       await shortcutProvider.updateShortcut(updated);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(shortcutProvider.allShortcuts.first.title, 'Save File Updated');
 
       // Step 4: Toggle favorite
       await shortcutProvider.toggleFavorite(newShortcut.id);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(shortcutProvider.allShortcuts.first.favorite, true);
 
       // Step 5: Delete the shortcut
       await shortcutProvider.deleteShortcut(newShortcut.id);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(shortcutProvider.allShortcuts.length, 0);
     });
@@ -104,7 +129,8 @@ void main() {
         await shortcutProvider.addShortcut(shortcut);
       }
 
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       // Search for specific shortcut
       await shortcutProvider.searchShortcuts('Save');
@@ -144,7 +170,8 @@ void main() {
       await shortcutProvider.addShortcut(favorite2);
       await shortcutProvider.addShortcut(normal);
 
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       // Load all shortcuts
       await shortcutProvider.loadShortcuts();

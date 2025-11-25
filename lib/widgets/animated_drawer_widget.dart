@@ -153,26 +153,28 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
         ),
       ),
       child: SafeArea(
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Menu',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Menu',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-            // Convex Buttons Section
-            _buildConvexButtons(context),
-            const SizedBox(height: 8),
-            // Search Bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: TextField(
+              // Convex Buttons Section
+              _buildConvexButtons(context),
+              const SizedBox(height: 8),
+              // Search Bar
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: TextField(
                 controller: _searchController,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
@@ -230,6 +232,7 @@ class _AnimatedDrawerWidgetState extends State<AnimatedDrawerWidget> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

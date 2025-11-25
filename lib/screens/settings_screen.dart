@@ -252,7 +252,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
-                childAspectRatio: 2.5,
+                childAspectRatio: 3.2,
               ),
               itemCount: AppTheme.accentColors.length,
               itemBuilder: (context, index) {
@@ -282,54 +282,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         width: isSelected ? 3 : 1,
                       ),
                     ),
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 28,
+                          height: 28,
                           decoration: BoxDecoration(
                             color: colorOption.color,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Colors.white,
+                              color: colorOption.color == const Color(0xFFFFFFFF) 
+                                  ? Colors.grey.withOpacity(0.3)
+                                  : Colors.white,
                               width: 2,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                colorOption.name,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: isSelected
-                                      ? colorOption.color
-                                      : Colors.black87,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              Text(
-                                colorOption.description,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey[600],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                          child: Text(
+                            colorOption.name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: isSelected
+                                  ? colorOption.color
+                                  : Theme.of(context).textTheme.bodyLarge?.color,
+                              fontSize: 14,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (isSelected)
-                          Icon(
-                            Icons.check_circle,
-                            color: colorOption.color,
-                            size: 24,
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.check_circle,
+                              color: colorOption.color,
+                              size: 20,
+                            ),
                           ),
                       ],
                     ),
