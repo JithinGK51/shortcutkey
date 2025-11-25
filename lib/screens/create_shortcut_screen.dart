@@ -7,6 +7,7 @@ import '../models/shortcut_key.dart';
 import '../providers/shortcut_provider.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/theme_utils.dart';
 import '../widgets/animated_app_bar.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -76,6 +77,50 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final provider = context.read<ShortcutProvider>();
+      final title = _titleController.text.trim();
+      final shortcutKey = _shortcutController.text.trim();
+
+      // Check for duplicates (exclude current shortcut if editing)
+      final excludeId = widget.existingShortcut?.id;
+      
+      final shortcutKeyExists = await provider.shortcutKeyExists(
+        shortcutKey,
+        excludeId: excludeId,
+      );
+      final titleExists = await provider.titleExists(
+        title,
+        excludeId: excludeId,
+      );
+
+      if (shortcutKeyExists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('A shortcut with this key already exists. Please use a different shortcut key.'),
+              backgroundColor: Colors.red,
+              duration: Duration(milliseconds: 100),
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      if (titleExists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('A shortcut with this title already exists. Please use a different title.'),
+              backgroundColor: Colors.red,
+              duration: Duration(milliseconds: 100),
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
       final storage = StorageService();
       final images = <ShortcutKeyImage>[];
 
@@ -91,8 +136,8 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
 
       final shortcut = ShortcutKey(
         id: widget.existingShortcut?.id,
-        title: _titleController.text,
-        shortcut: _shortcutController.text,
+        title: title,
+        shortcut: shortcutKey,
         images: images,
         descriptionChunks: chunks,
         links: _links,
@@ -100,7 +145,6 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
         favorite: _isFavorite,
       );
 
-      final provider = context.read<ShortcutProvider>();
       if (widget.existingShortcut != null) {
         await provider.updateShortcut(shortcut);
       } else {
@@ -115,6 +159,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
             content: Text(widget.existingShortcut != null
                 ? 'Shortcut updated'
                 : 'Shortcut created'),
+            duration: const Duration(milliseconds: 100),
             action: SnackBarAction(
               label: 'Undo',
               onPressed: () {
@@ -127,7 +172,22 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
+          SnackBar(
+            content: Text(
+              widget.existingShortcut != null
+                  ? 'Failed to update shortcut. Please try again.'
+                  : 'Failed to save shortcut. Please check your input and try again.',
+            ),
+            backgroundColor: Colors.red,
+            duration: const Duration(milliseconds: 100),
+            action: SnackBarAction(
+              label: 'Retry',
+              textColor: Colors.white,
+              onPressed: () {
+                _saveShortcut();
+              },
+            ),
+          ),
         );
       }
     } finally {
@@ -220,7 +280,7 @@ class _CreateShortcutScreenState extends State<CreateShortcutScreen> {
             ElevatedButton(
               onPressed: _isLoading ? null : _saveShortcut,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accentColor,
+                backgroundColor: context.accentColor,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

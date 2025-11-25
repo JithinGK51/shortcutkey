@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
+import '../providers/settings_provider.dart';
 
 class AnimatedAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -26,6 +28,9 @@ class AnimatedAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final accentColor = AppTheme.getAccentColor(settings.accentColorIndex);
+    
     return AppBar(
       backgroundColor: AppTheme.primaryColor,
       elevation: 0,
@@ -65,7 +70,7 @@ class AnimatedAppBar extends StatelessWidget implements PreferredSizeWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: Material(
-              color: AppTheme.accentColor,
+              color: accentColor,
               shape: const CircleBorder(),
               child: InkWell(
                 onTap: onAddTap,
